@@ -1,0 +1,126 @@
+{
+  "format": 1,
+  "about": "How the parts of an application receive what they need. In 'build', '?' marks what may be missing, 'provides' is another name by which a part is asked for, and 'open' says that it can be fetched from outside, as a page is. 'made' shows what was made, and with what.",
+  "cases": [
+    {
+      "name": "i01 each part receives what it asks for",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "clock", "needs": [] },
+            { "name": "shop", "needs": ["clock"] },
+            { "name": "page", "needs": ["shop"], "open": true }
+          ],
+          "expect": { "errors": [] }
+        },
+        { "op": "get", "name": "page", "expect": { "made": "page(shop(clock))" } }
+      ]
+    },
+    {
+      "name": "i02 what is missing is told when it is built, and not when it is used",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "shop", "needs": ["clock"] },
+            { "name": "page", "needs": ["shop"], "open": true }
+          ],
+          "expect": { "errors": ["shop needs clock"] }
+        }
+      ]
+    },
+    {
+      "name": "i03 a circle is told",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "a", "needs": ["b"] },
+            { "name": "b", "needs": ["a"] }
+          ],
+          "expect": { "errors": ["circle a > b > a"] }
+        }
+      ]
+    },
+    {
+      "name": "i04 two that could serve ask for a choice",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "log", "needs": [], "provides": "mailer" },
+            { "name": "smtp", "needs": [], "provides": "mailer" },
+            { "name": "shop", "needs": ["mailer"], "open": true }
+          ],
+          "expect": { "errors": ["shop needs mailer: log or smtp"] }
+        },
+        {
+          "op": "build",
+          "parts": [
+            { "name": "log", "needs": [], "provides": "mailer" },
+            { "name": "smtp", "needs": [], "provides": "mailer" },
+            { "name": "shop", "needs": ["mailer"], "open": true }
+          ],
+          "choose": { "mailer": "smtp" },
+          "expect": { "errors": [] }
+        },
+        { "op": "get", "name": "shop", "expect": { "made": "shop(smtp)" } }
+      ]
+    },
+    {
+      "name": "i05 one that may be missing says so",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [{ "name": "shop", "needs": ["mailer?"], "open": true }],
+          "expect": { "errors": [] }
+        },
+        { "op": "get", "name": "shop", "expect": { "made": "shop(nothing)" } }
+      ]
+    },
+    {
+      "name": "i09 a test replaces one part, and everybody sees the new one",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "clock", "needs": [] },
+            { "name": "shop", "needs": ["clock"] },
+            { "name": "page", "needs": ["shop"], "open": true }
+          ],
+          "replace": { "clock": "stopped_clock" },
+          "expect": { "errors": [] }
+        },
+        { "op": "get", "name": "page", "expect": { "made": "page(shop(stopped_clock))" } }
+      ]
+    },
+    {
+      "name": "i10 to replace a name that does not exist is an error",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [{ "name": "clock", "needs": [] }],
+          "replace": { "clok": "stopped_clock" },
+          "expect": { "errors": ["nothing to replace: clok"] }
+        }
+      ]
+    },
+    {
+      "name": "i11 a part is not fetched by its name from the middle of the code",
+      "steps": [
+        {
+          "op": "build",
+          "parts": [
+            { "name": "clock", "needs": [] },
+            { "name": "shop", "needs": ["clock"] },
+            { "name": "page", "needs": ["shop"], "open": true }
+          ],
+          "expect": { "errors": [] }
+        },
+        { "op": "get", "name": "shop", "expect": { "error": "closed" } },
+        { "op": "get", "name": "nothing", "expect": { "error": "unknown" } }
+      ]
+    }
+  ]
+}

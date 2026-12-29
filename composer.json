@@ -1,0 +1,23 @@
+{
+  "name": "middag-io/test-cases",
+  "description": "What a web framework has to do, as cases in JSON: a situation and the expected answer.",
+  "type": "library",
+  "license": "Apache-2.0",
+  "keywords": [
+    "framework",
+    "testing",
+    "conformance",
+    "specification"
+  ],
+  "homepage": "https://github.com/middag-io/tests-middag-cases",
+  "authors": [
+    {
+      "name": "MIDDAG",
+      "email": "opensource@middag.io"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/middag-io/tests-middag-cases/issues",
+    "source": "https://github.com/middag-io/tests-middag-cases"
+  }
+}

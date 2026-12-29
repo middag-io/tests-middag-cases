@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "about": "The rows of one customer never reach another. Every case starts with the tables of 'data', where the first column of a contract and of a payment is the customer.",
+  "data": {
+    "access": [
+      ["ana", "a"],
+      ["bia", "b"],
+      ["duo", "a"],
+      ["duo", "b"]
+    ],
+    "contract": [
+      ["a", "a1", "Contract of A", null],
+      ["a", "a2", "Second of A", null],
+      ["b", "b1", "Contract of B", null]
+    ],
+    "payment": [
+      ["a", "pa1", "a1"],
+      ["b", "pb1", "b1"]
+    ]
+  },
+  "cases": [
+    {
+      "name": "c01 each customer sees only its own rows",
+      "steps": [
+        {
+          "op": "request",
+          "person": "ana",
+          "customer": "a",
+          "do": "list",
+          "expect": { "ids": ["a1", "a2"] }
+        },
+        {
+          "op": "request",
+          "person": "bia",
+          "customer": "b",
+          "do": "list",
+          "expect": { "ids": ["b1"] }
+        }
+      ]
+    },
+    {
+      "name": "c10 the rows of a related table pass through the filter too",
+      "steps": [
+        {
+          "op": "request",
+          "person": "ana",
+          "customer": "a",
+          "do": "related",
+          "id": "a1",
+          "expect": { "ids": ["pa1"] }
+        },
+        {
+          "op": "request",
+          "person": "ana",
+          "customer": "a",
+          "do": "related",
+          "id": "b1",
+          "expect": { "error": "not_found" }
+        }
+      ]
+    },
+    {
+      "name": "c11 a count does not tell how many the others have",
+      "steps": [
+        {
+          "op": "request",
+          "person": "ana",
+          "customer": "a",
+          "do": "count",
+          "expect": { "count": 2 }
+        }
+      ]
+    },
+    {
+      "name": "c12 a condition with OR does not escape the filter",
+      "steps": [
+        {
+          "op": "request",
+          "person": "ana",
+          "customer": "a",
+          "do": "search",
+          "any": ["Contract of A", "Second of A", "Contract of B"],
+          "expect": { "ids": ["a1", "a2"] }
+        }
+      ]
+    }
+  ]
+}

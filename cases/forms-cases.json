@@ -1,0 +1,591 @@
+{
+  "format": 1,
+  "about": "What a page sends, where everything is text. 'errors' has the fields with an error, in alphabetical order, and 'kept' is what the page shows again. The answer of a 'condition' is the same on the screen and on the server.",
+  "world": {
+    "forms": {
+      "transfer": { "to": { "type": "text", "required": true } },
+      "enrolment": {
+        "kind": { "type": "text", "required": true, "one_of": ["person", "company"] },
+        "name": { "type": "text", "required": true },
+        "company_name": {
+          "type": "text",
+          "required": true,
+          "visible_when": ["kind", "equals", "company"]
+        },
+        "age": { "type": "integer" },
+        "guardian": { "type": "text", "required_when": ["age", "lt", 18] },
+        "course": { "type": "option" },
+        "accepts": { "type": "box" },
+        "code": { "type": "text", "fixed": true },
+        "password": { "type": "password" }
+      }
+    },
+    "refuses_unknown": ["transfer"],
+    "courses": { "10": "cus_a", "20": "cus_b" }
+  },
+  "cases": [
+    {
+      "name": "f01 a good form comes out with its types",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "person", "name": "Ana", "age": "30", "accepts": "1" },
+          "expect": {
+            "ok": true,
+            "values": { "kind": "person", "name": "Ana", "age": 30, "accepts": true }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f02 a field that the condition hides is not required",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "person", "name": "Ana", "age": "30", "accepts": "1" },
+          "expect": { "ok": true }
+        },
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "company", "name": "Ana", "age": "30", "accepts": "1" },
+          "expect": { "ok": false, "errors": ["company_name"] }
+        }
+      ]
+    },
+    {
+      "name": "f03 a value sent for a hidden field does not arrive",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "company_name": "Sneaky"
+          },
+          "expect": {
+            "ok": true,
+            "values": { "kind": "person", "name": "Ana", "age": 30, "accepts": true },
+            "cleared": ["company_name"]
+          }
+        },
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "company",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "company_name": "ACME"
+          },
+          "expect": {
+            "ok": true,
+            "values": {
+              "kind": "company",
+              "name": "Ana",
+              "company_name": "ACME",
+              "age": 30,
+              "accepts": true
+            },
+            "cleared": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "f04 a field that becomes required",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "person", "name": "Ana", "age": "17", "accepts": "1" },
+          "expect": { "ok": false, "errors": ["guardian"] }
+        },
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "person", "name": "Ana", "age": "18", "accepts": "1" },
+          "expect": { "ok": true }
+        },
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "17",
+            "accepts": "1",
+            "guardian": "Bia"
+          },
+          "expect": { "ok": true }
+        }
+      ]
+    },
+    {
+      "name": "f05 a value sent for a fixed field is left out",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "code": "changed"
+          },
+          "expect": {
+            "ok": true,
+            "values": { "kind": "person", "name": "Ana", "age": 30, "accepts": true }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f06 a box that nobody ticked is false",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "person", "name": "Ana", "age": "30" },
+          "expect": {
+            "ok": true,
+            "values": { "kind": "person", "name": "Ana", "age": 30, "accepts": false }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f07 with an error, what was typed comes back, except the password",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "  ",
+            "age": "abc",
+            "accepts": "1",
+            "password": "S3cr3t-value"
+          },
+          "expect": {
+            "ok": false,
+            "errors": ["age", "name"],
+            "kept": { "kind": "person", "name": "  ", "age": "abc", "accepts": "1" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f08 an option that is not in the list is refused",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": { "kind": "director", "name": "Ana", "age": "30", "accepts": "1" },
+          "expect": { "ok": false, "errors": ["kind"] }
+        }
+      ]
+    },
+    {
+      "name": "f09 an option of another customer is refused",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "course": "10"
+          },
+          "customer": "cus_a",
+          "expect": { "ok": true }
+        },
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "course": "20"
+          },
+          "customer": "cus_a",
+          "expect": { "ok": false, "errors": ["course"] }
+        }
+      ]
+    },
+    {
+      "name": "c01 equal and different",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "kind",
+          "is": "equals",
+          "value": "company",
+          "values": { "kind": "company" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "kind",
+          "is": "equals",
+          "value": "company",
+          "values": { "kind": "person" },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "kind",
+          "is": "not_equals",
+          "value": "company",
+          "values": { "kind": "person" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "equals",
+          "value": 18,
+          "values": { "age": 18 },
+          "expect": { "holds": true }
+        }
+      ]
+    },
+    {
+      "name": "c02 the number and its text are the same value",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "equals",
+          "value": "18",
+          "values": { "age": 18 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "not_equals",
+          "value": "18",
+          "values": { "age": 18 },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "in",
+          "value": ["17", "18"],
+          "values": { "age": 18 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "not_in",
+          "value": ["17", "18"],
+          "values": { "age": 18 },
+          "expect": { "holds": false }
+        }
+      ]
+    },
+    {
+      "name": "c03 a comparison is of numbers, and nothing is not zero",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "lt",
+          "value": 18,
+          "values": { "age": 9 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "lt",
+          "value": "18",
+          "values": { "age": "9" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "gte",
+          "value": 18,
+          "values": { "age": 18 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "lt",
+          "value": 18,
+          "values": { "age": null },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "lt",
+          "value": 18,
+          "values": {},
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "age",
+          "is": "gt",
+          "value": 18,
+          "values": { "age": "abc" },
+          "expect": { "holds": false }
+        }
+      ]
+    },
+    {
+      "name": "c04 what counts as yes and as no",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": true },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": 1 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": "a" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": "0" },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": 0 },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": "" },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": null },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "truthy",
+          "value": null,
+          "values": { "x": [] },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "falsy",
+          "value": null,
+          "values": {},
+          "expect": { "holds": true }
+        }
+      ]
+    },
+    {
+      "name": "c05 empty is not the same as no",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": 0 },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": false },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": "0" },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": "" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": null },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "empty",
+          "value": null,
+          "values": { "x": [] },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "exists",
+          "value": null,
+          "values": { "x": 0 },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "exists",
+          "value": null,
+          "values": { "x": null },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "exists",
+          "value": null,
+          "values": {},
+          "expect": { "holds": false }
+        }
+      ]
+    },
+    {
+      "name": "c06 a pattern",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "matches",
+          "value": "^[a-z]+$",
+          "values": { "x": "ana" },
+          "expect": { "holds": true }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "matches",
+          "value": "^[a-z]+$",
+          "values": { "x": "ana\n" },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "matches",
+          "value": "^[a-z]+$",
+          "values": { "x": 7 },
+          "expect": { "holds": false }
+        },
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "matches",
+          "value": "([",
+          "values": { "x": "a" },
+          "expect": { "holds": false }
+        }
+      ]
+    },
+    {
+      "name": "c07 an operator that nobody knows never holds",
+      "steps": [
+        {
+          "op": "condition",
+          "field": "x",
+          "is": "sounds_like",
+          "value": "a",
+          "values": { "x": "a" },
+          "expect": { "holds": false }
+        }
+      ]
+    },
+    {
+      "name": "f11 a field that the form does not have is left out",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "enrolment",
+          "values": {
+            "kind": "person",
+            "name": "Ana",
+            "age": "30",
+            "accepts": "1",
+            "nickname": "A"
+          },
+          "expect": {
+            "ok": true,
+            "values": { "kind": "person", "name": "Ana", "age": 30, "accepts": true }
+          }
+        }
+      ]
+    },
+    {
+      "name": "f12 a form that declares it refuses the field that it does not have, by its name",
+      "steps": [
+        {
+          "op": "submit",
+          "form": "transfer",
+          "values": { "to": "Ana", "amont": "10" },
+          "expect": { "ok": false, "errors": ["amont"] }
+        },
+        { "op": "submit", "form": "transfer", "values": { "to": "Ana" }, "expect": { "ok": true } }
+      ]
+    }
+  ]
+}

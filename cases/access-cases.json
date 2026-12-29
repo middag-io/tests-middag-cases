@@ -1,0 +1,703 @@
+{
+  "format": 1,
+  "about": "What enters by an address: who may use each route, and how a session or a key is read. Every case starts from 'world', with no session. 'at' is the time in seconds. A route with no 'access' forgot to say who may use it. 'from' says where the browser sent the request from: our own pages ('app'), another site ('other_site'), or an address that begins as ours ('lookalike').",
+  "world": {
+    "session_seconds": 43200,
+    "origin": "https://app.example.org",
+    "permissions": {
+      "sub-ana": { "cus_a": ["contract.read", "contract.write"] },
+      "sub-bia": { "cus_b": ["contract.read"] }
+    },
+    "contracts": { "c1": "cus_a", "c2": "cus_b" },
+    "credentials": { "key-a": "cus_a" },
+    "routes": [
+      { "method": "GET", "path": "/health", "kind": "internal", "access": "public" },
+      { "method": "POST", "path": "/contact", "kind": "page", "access": "public" },
+      { "method": "GET", "path": "/api/profile", "kind": "internal", "access": "signed_in" },
+      { "method": "GET", "path": "/api/forgotten", "kind": "internal" },
+      {
+        "method": "GET",
+        "path": "/api/contracts/:id",
+        "kind": "internal",
+        "access": ["contract.read"]
+      },
+      {
+        "method": "POST",
+        "path": "/api/contracts/:id",
+        "kind": "internal",
+        "access": ["contract.write"],
+        "required": ["name"]
+      },
+      {
+        "method": "GET",
+        "path": "/api/audit",
+        "kind": "internal",
+        "access": ["contract.read", "audit.read"]
+      },
+      {
+        "method": "GET",
+        "path": "/api/unknown-permission",
+        "kind": "internal",
+        "access": ["nobody.knows"]
+      },
+      { "method": "POST", "path": "/v1/contracts", "kind": "external" },
+      {
+        "method": "GET",
+        "path": "/v1/contracts/:id",
+        "kind": "external",
+        "access": ["contract.read"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "a01 a visitor uses only what is public",
+      "steps": [
+        {
+          "at": 0,
+          "op": "request",
+          "method": "GET",
+          "path": "/health",
+          "expect": { "status": 200, "ran": true }
+        },
+        {
+          "at": 0,
+          "op": "request",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false, "code": "unauthorized" }
+        }
+      ]
+    },
+    {
+      "name": "a02 a forgotten declaration is closed",
+      "steps": [
+        {
+          "at": 0,
+          "op": "request",
+          "method": "GET",
+          "path": "/api/forgotten",
+          "expect": { "status": 401, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "a03 a session with the permission enters, and without it does not",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/contracts/c1",
+          "expect": { "status": 200, "ran": true }
+        },
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s2",
+          "sub": "sub-bia",
+          "customer": "cus_b",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s2",
+          "method": "POST",
+          "path": "/api/contracts/c2",
+          "from": "app",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false, "code": "forbidden" }
+        }
+      ]
+    },
+    {
+      "name": "a04 the input is not judged before the permission",
+      "steps": [
+        {
+          "at": 0,
+          "op": "request",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "app",
+          "body": {},
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s2",
+          "sub": "sub-bia",
+          "customer": "cus_b",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s2",
+          "method": "POST",
+          "path": "/api/contracts/c2",
+          "from": "app",
+          "body": {},
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "app",
+          "body": {},
+          "expect": { "status": 422, "ran": false, "code": "validation_failed" }
+        }
+      ]
+    },
+    {
+      "name": "a05 a permission that nobody knows is a refusal",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/unknown-permission",
+          "expect": { "status": 403, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "a06 the source of the permissions is down",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        { "at": 1, "op": "set", "permissions": "down", "expect": {} },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/contracts/c1",
+          "expect": { "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "a08 two permissions are both required",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/audit",
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 2,
+          "op": "set",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "permissions": ["contract.read", "audit.read"],
+          "expect": {}
+        },
+        {
+          "at": 3,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/audit",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "a10 an external address takes a key, and not the session",
+      "steps": [
+        {
+          "at": 0,
+          "op": "request",
+          "method": "POST",
+          "path": "/v1/contracts",
+          "credential": "key-a",
+          "expect": { "status": 200, "ran": true }
+        },
+        {
+          "at": 0,
+          "op": "request",
+          "method": "POST",
+          "path": "/v1/contracts",
+          "credential": "key-x",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/v1/contracts",
+          "from": "app",
+          "expect": { "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "method": "GET",
+          "path": "/api/profile",
+          "credential": "key-a",
+          "expect": { "status": 401, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "a18 a key in the address is refused",
+      "steps": [
+        {
+          "at": 0,
+          "op": "create_key",
+          "as": "k1",
+          "customer": "cus_a",
+          "permissions": ["contract.read"],
+          "expect": { "created": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "credential": "k1",
+          "credential_in": "address",
+          "method": "GET",
+          "path": "/v1/contracts/c1",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "credential": "k1",
+          "method": "GET",
+          "path": "/v1/contracts/c1",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s01 the session ends at 12 hours, even in use",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 43000,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 200, "ran": true }
+        },
+        {
+          "at": 43199,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 200, "ran": true }
+        },
+        {
+          "at": 43200,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "s02 a sign-in replaces the session from before",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "sign_in",
+          "as": "s2",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "carrying": "s1",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s2",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s03 a value chosen by somebody else opens nothing",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "carrying": "chosen-by-another",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "chosen-by-another",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s04 leaving ends the session",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        { "at": 1, "op": "sign_out", "session": "s1", "expect": {} },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "s05 every session of one person ends, and only of that person",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "sign_in",
+          "as": "s2",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "sign_in",
+          "as": "s3",
+          "sub": "sub-bia",
+          "customer": "cus_b",
+          "expect": { "entered": true }
+        },
+        { "at": 2, "op": "end_sessions", "sub": "sub-ana", "expect": {} },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s2",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 401, "ran": false }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s3",
+          "method": "GET",
+          "path": "/api/profile",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s06 a write from outside our screen is refused",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "other_site",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "sibling",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "null_origin",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "nothing",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 2,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "app",
+          "body": { "name": "x" },
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s07 an address that begins as ours is not ours",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "lookalike",
+          "body": { "name": "x" },
+          "expect": { "status": 403, "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "s08 a method written in the request does not make it a read",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/api/contracts/c1",
+          "from": "other_site",
+          "method_override": "GET",
+          "body": { "name": "x" },
+          "expect": { "ran": false }
+        }
+      ]
+    },
+    {
+      "name": "s09 a public address does not free a write with the session",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/contact",
+          "from": "other_site",
+          "expect": { "status": 403, "ran": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "POST",
+          "path": "/contact",
+          "from": "app",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s10 a read from a link of another site works",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/contracts/c1",
+          "from": "other_site",
+          "expect": { "status": 200, "ran": true }
+        }
+      ]
+    },
+    {
+      "name": "s11 no answer made with the session is kept on the way",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign_in",
+          "as": "s1",
+          "sub": "sub-ana",
+          "customer": "cus_a",
+          "expect": { "entered": true }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/contracts/c1",
+          "expect": { "status": 200, "cacheable": false }
+        },
+        {
+          "at": 1,
+          "op": "request",
+          "session": "s1",
+          "method": "GET",
+          "path": "/api/unknown-permission",
+          "expect": { "status": 403, "cacheable": false }
+        }
+      ]
+    }
+  ]
+}

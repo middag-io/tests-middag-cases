@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "about": "How many requests one address may make in a period. 'at' is the time in seconds. 'calls' makes 'n' requests, 'passed' is how many entered, and 'again' is the same request after the wait that the last refusal told.",
+  "world": { "period": 60, "routes": { "public": { "by_address": 5 } } },
+  "cases": [
+    {
+      "name": "r02 who waits what was told passes",
+      "steps": [
+        {
+          "at": 0,
+          "op": "calls",
+          "n": 6,
+          "route": "public",
+          "address": "203.0.113.5",
+          "expect": { "passed": 5 }
+        },
+        { "at": 0, "op": "again", "expect": { "status": 200 } }
+      ]
+    },
+    {
+      "name": "r03 insisting while refused does not make the wait longer",
+      "steps": [
+        {
+          "at": 0,
+          "op": "calls",
+          "n": 50,
+          "route": "public",
+          "address": "203.0.113.5",
+          "expect": { "passed": 5 }
+        },
+        { "at": 0, "op": "again", "expect": { "status": 200 } }
+      ]
+    }
+  ]
+}

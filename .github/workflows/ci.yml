@@ -1,0 +1,52 @@
+name: CI
+
+# The files of this repository are generated, and this one too. It only says
+# that what arrived is whole: it runs no case, because a case is data.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: The package is whole
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every file of JSON can be read
+        run: |
+          for file in *.json cases/*.json; do
+            jq empty "$file" || { echo "::error file=$file::It is not valid JSON"; exit 1; }
+          done
+
+      - name: Every set has the format of the schema
+        run: |
+          pipx run check-jsonschema==0.40.0 --check-metaschema schema.json
+          pipx run check-jsonschema==0.40.0 --schemafile schema.json cases/*.json
+
+      - name: Composer accepts the package
+        run: composer validate --strict
+
+      - name: The README counts what is there
+        run: |
+          for file in cases/*.json; do
+            set=$(basename "$file" -cases.json)
+            row="| [\`$set\`]($file) | $(jq '.cases | length' "$file") |"
+            grep -qF "$row" README.md || { echo "::error file=README.md::No row begins with $row"; exit 1; }
+          done
+          files=$(find cases -type f | wc -l)
+          rows=$(grep -c '^| \[`' README.md)
+          [ "$files" -eq "$rows" ] || { echo "::error file=README.md::$rows rows, and $files files"; exit 1; }

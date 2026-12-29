@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "about": "The data of one person: to give it, to erase it, and to say where it is. Each row of 'data' has its source, customer, id, person and text. 'sources' says what happens to each one when the person is erased. Lists of ids come sorted.",
+  "sources": {
+    "student": { "on_erase": "anonymize" },
+    "course": { "on_erase": "detach" },
+    "invoice": { "on_erase": "keep", "reason": "tax_law" },
+    "job": { "on_erase": "delete" },
+    "photo": { "on_erase": "delete" },
+    "delivery": { "on_erase": "expire", "days": 7 },
+    "audit": { "on_erase": "detach" }
+  },
+  "data": [
+    ["student", "a", "s1", "ana", "Ana"],
+    ["student", "b", "s2", "ana", "Ana"],
+    ["student", "a", "s3", "bia", "Bia"],
+    ["course", "a", "c1", "ana", "History"],
+    ["invoice", "a", "i1", "ana", "Invoice 812"],
+    ["job", "a", "j1", "ana", "Receipt for Ana"],
+    ["photo", "a", "f1", "ana", "face.jpg"],
+    ["delivery", "a", "d1", "ana", "Notice to Ana"],
+    ["audit", "a", "u1", "ana", "changed the grade"],
+    ["audit", null, "u2", "ana", "signed in"]
+  ],
+  "cases": [
+    {
+      "name": "p02 the export brings nobody else",
+      "steps": [{ "op": "export", "person": "bia", "expect": { "status": "done", "ids": ["s3"] } }]
+    },
+    {
+      "name": "p03 a source fails, and the export says that it is not whole",
+      "steps": [
+        {
+          "op": "export",
+          "person": "ana",
+          "fails": "photo",
+          "expect": {
+            "status": "incomplete",
+            "failed": ["photo"],
+            "ids": ["c1", "d1", "i1", "j1", "s1", "s2", "u1", "u2"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "p04 a person that nobody knows",
+      "steps": [{ "op": "export", "person": "zoe", "expect": { "status": "done", "ids": [] } }]
+    },
+    {
+      "name": "p07 what is of the institution stays, and points to where it did",
+      "steps": [
+        { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
+        { "op": "get", "id": "c1", "expect": { "person": "ana", "text": "History" } },
+        { "op": "shown", "ids": ["c1"], "expect": { "names": [], "former": 1 } }
+      ]
+    },
+    {
+      "name": "p08 what the law asks to keep stays whole, and with its reason",
+      "steps": [
+        { "op": "erase", "person": "ana", "request": "r1", "expect": {} },
+        { "op": "get", "id": "i1", "expect": { "person": "ana", "text": "Invoice 812" } }
+      ]
+    },
+    {
+      "name": "p11 the next run finishes what was missing",
+      "steps": [
+        {
+          "op": "erase",
+          "person": "ana",
+          "request": "r1",
+          "fails": "photo",
+          "expect": { "status": "incomplete" }
+        },
+        {
+          "op": "erase",
+          "person": "ana",
+          "request": "r1",
+          "expect": { "status": "done", "deleted": ["f1"] }
+        },
+        { "op": "get", "id": "f1", "expect": { "missing": true } },
+        { "op": "get", "id": "s1", "expect": { "text": null } }
+      ]
+    },
+    {
+      "name": "p12 it dies halfway, and the next run finishes",
+      "steps": [
+        {
+          "op": "erase",
+          "person": "ana",
+          "request": "r1",
+          "dies_after": 2,
+          "expect": { "status": "died" }
+        },
+        { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
+        { "op": "get", "id": "s1", "expect": { "text": null } },
+        { "op": "get", "id": "f1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "p13 erasing twice changes nothing more",
+      "steps": [
+        { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
+        {
+          "op": "erase",
+          "person": "ana",
+          "request": "r1",
+          "expect": { "status": "done", "deleted": [], "anonymized": [], "detached": [] }
+        }
+      ]
+    },
+    {
+      "name": "p26 keeping asks for a reason",
+      "steps": [
+        {
+          "op": "declare",
+          "source": "contract",
+          "on_erase": "keep",
+          "expect": { "error": "reason_required" }
+        }
+      ]
+    },
+    {
+      "name": "p27 a source that does not say what the erasure does",
+      "steps": [
+        { "op": "declare", "source": "contract", "expect": { "error": "on_erase_required" } }
+      ]
+    }
+  ]
+}

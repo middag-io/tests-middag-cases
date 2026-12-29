@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "about": "What our interface answers to another system. 'asks' has the fields that a request must bring, and 'messages' the text of each error.",
+  "messages": {
+    "validation_failed": "Something in the request is missing or wrong. The list says what."
+  },
+  "asks": ["name", "email"],
+  "cases": [
+    {
+      "name": "i44 everything that is wrong comes in one answer, each with its path",
+      "steps": [
+        {
+          "op": "send",
+          "body": { "name": "" },
+          "expect": {
+            "error": {
+              "code": "validation_failed",
+              "message": "Something in the request is missing or wrong. The list says what.",
+              "errors": [
+                { "path": "name", "code": "required" },
+                { "path": "email", "code": "required" }
+              ],
+              "request": "r-1"
+            }
+          }
+        },
+        {
+          "op": "send",
+          "body": { "name": "Order", "email": "a@b.example" },
+          "expect": { "error": null }
+        }
+      ]
+    }
+  ]
+}

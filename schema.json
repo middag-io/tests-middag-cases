@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A set of cases",
+  "description": "One file of the folder cases. What is beside 'cases' is shared by all of them, and is explained in 'about'.",
+  "type": "object",
+  "required": ["format", "about", "cases"],
+  "properties": {
+    "format": { "const": 1 },
+    "about": { "type": "string", "minLength": 1 },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "description": "Any other field is what the case has of its own.",
+        "type": "object",
+        "required": ["name", "steps"],
+        "properties": {
+          "name": {
+            "description": "The code of the case, which is unique in the file, and what it proves.",
+            "type": "string",
+            "pattern": "^[a-z]+[0-9]+ .+"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "description": "Any other field is what the operation receives.",
+              "type": "object",
+              "required": ["op"],
+              "properties": {
+                "op": { "type": "string", "minLength": 1 },
+                "expect": {
+                  "description": "Only the fields of the answer that matter.",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

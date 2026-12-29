@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "about": "An operation saves a record and tells the other parts. 'listen' adds who hears it, and 'fails' makes that one fail. 'filter_with' adds a part that changes a value, and 'ask' passes a value by all of them. A filter with 'grammar' 'host' is in a hook of the host, and 'told' has the filters of which who develops is warned. 'most_hops' is how far one event may lead to another.",
+  "world": { "most_hops": 16 },
+  "cases": [
+    {
+      "name": "s01 with nobody listening, it works the same",
+      "steps": [
+        {
+          "op": "publish",
+          "event": "enrolled",
+          "facts": { "enrolment": "e1" },
+          "expect": { "saved": true, "ran": [] }
+        }
+      ]
+    },
+    {
+      "name": "s03 a listener that fails here undoes the operation, and who published hears it",
+      "steps": [
+        { "op": "listen", "event": "enrolled", "name": "a", "expect": {} },
+        { "op": "listen", "event": "enrolled", "name": "b", "fails": true, "expect": {} },
+        { "op": "listen", "event": "enrolled", "name": "c", "expect": {} },
+        {
+          "op": "publish",
+          "event": "enrolled",
+          "facts": { "enrolment": "e1" },
+          "expect": { "saved": false, "error": "b failed" }
+        },
+        { "op": "look", "expect": { "saved": 0, "waiting": [] } }
+      ]
+    },
+    {
+      "name": "s08 a circle is stopped, whoever operates is warned, and the operation stays saved",
+      "steps": [
+        {
+          "op": "listen",
+          "event": "enrolled",
+          "name": "a",
+          "publishes": "certified",
+          "expect": {}
+        },
+        {
+          "op": "listen",
+          "event": "certified",
+          "name": "b",
+          "publishes": "enrolled",
+          "expect": {}
+        },
+        {
+          "op": "publish",
+          "event": "enrolled",
+          "facts": { "enrolment": "e1" },
+          "expect": { "saved": true, "warned": true }
+        }
+      ]
+    },
+    {
+      "name": "s11 a filter receives what the one before returned, and the smaller number runs first",
+      "steps": [
+        { "op": "filter_with", "hook": "price", "name": "double", "times": 2, "expect": {} },
+        {
+          "op": "filter_with",
+          "hook": "price",
+          "name": "discount",
+          "minus": 10,
+          "priority": 5,
+          "expect": {}
+        },
+        { "op": "ask", "hook": "price", "value": 100, "expect": { "value": 180 } }
+      ]
+    },
+    {
+      "name": "s12 in a hook with the grammar of the host, the value follows the host, and who develops is warned",
+      "steps": [
+        {
+          "op": "filter_with",
+          "hook": "price",
+          "name": "bad",
+          "returns": null,
+          "grammar": "host",
+          "expect": {}
+        },
+        { "op": "ask", "hook": "price", "value": 100, "expect": { "value": null, "told": ["bad"] } }
+      ]
+    },
+    {
+      "name": "s13 with no filter, the value is the same",
+      "steps": [
+        { "op": "ask", "hook": "price", "value": 100, "expect": { "value": 100, "left_out": [] } }
+      ]
+    },
+    {
+      "name": "s14 right after: it does not run if the operation is undone, and its failure undoes nothing",
+      "steps": [
+        { "op": "listen", "event": "enrolled", "name": "history", "after": true, "expect": {} },
+        {
+          "op": "listen",
+          "event": "enrolled",
+          "name": "wall",
+          "after": true,
+          "fails": true,
+          "expect": {}
+        },
+        {
+          "op": "publish",
+          "event": "enrolled",
+          "facts": { "enrolment": "e1" },
+          "expect": { "saved": true, "after": ["history"], "lost": ["wall"] }
+        },
+        { "op": "listen", "event": "enrolled", "name": "rule", "fails": true, "expect": {} },
+        {
+          "op": "publish",
+          "event": "enrolled",
+          "facts": { "enrolment": "e1" },
+          "expect": { "saved": false, "error": "rule failed" }
+        },
+        { "op": "look", "expect": { "saved": 1, "waiting": [], "after": ["history"] } }
+      ]
+    }
+  ]
+}

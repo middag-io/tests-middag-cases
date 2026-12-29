@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "about": "What a browser shows and opens. 'frame' is a page that asks to be put inside another, 'open' is an answer opened by its address, 'read_from' is another site that asks to read, and 'list' is a page of 'rows' with its filters and order in the address. 'orders' has the ones that the list declares, and 'order' is the one of who asks for none.",
+  "world": {
+    "scripts_from": ["https://files.example"],
+    "frames_from": ["https://partner.example"],
+    "read_from": ["https://partner.example"],
+    "page": 3,
+    "filters": ["state"],
+    "orders": ["name", "date"],
+    "order": "date",
+    "rows": [
+      { "id": 1, "state": "open" },
+      { "id": 2, "state": "closed" },
+      { "id": 3, "state": "open" },
+      { "id": 4, "state": "closed" },
+      { "id": 5, "state": "open" },
+      { "id": 6, "state": "closed" },
+      { "id": 7, "state": "open" },
+      { "id": 8, "state": "closed" }
+    ]
+  },
+  "cases": [
+    {
+      "name": "i03 only the site that the application named shows the screen inside its own",
+      "steps": [
+        { "op": "frame", "by": "https://other.example", "expect": { "shows": false } },
+        { "op": "frame", "by": "https://partner.example", "expect": { "shows": true } }
+      ]
+    },
+    {
+      "name": "i04 an answer in text is not opened as a page, and the one of an error neither",
+      "steps": [
+        {
+          "op": "open",
+          "type": "text/plain",
+          "content": "<script>x</script>",
+          "expect": { "opened_as": "text/plain" }
+        },
+        {
+          "op": "open",
+          "type": "text/plain",
+          "content": "<script>x</script>",
+          "status": 404,
+          "expect": { "opened_as": "text/plain" }
+        }
+      ]
+    },
+    {
+      "name": "i05 another site reads only when it is in the list, and its name is not repeated",
+      "steps": [
+        { "op": "read_from", "site": "https://partner.example", "expect": { "reads": true } },
+        { "op": "read_from", "site": "https://other.example", "expect": { "reads": false } },
+        {
+          "op": "read_from",
+          "site": "https://partner.example.other.example",
+          "expect": { "reads": false }
+        },
+        { "op": "read_from", "site": "null", "expect": { "reads": false } }
+      ]
+    },
+    {
+      "name": "i06 the address of a list says the page, the order and the filters, and one that the list did not declare is left out",
+      "steps": [
+        {
+          "op": "list",
+          "page": 2,
+          "order": "name",
+          "filters": { "state": "open" },
+          "expect": { "address": "?order=name&page=2&state=open" }
+        },
+        {
+          "op": "open_address",
+          "address": "?order=name&page=2&state=open",
+          "expect": { "page": 2, "order": "name", "filters": { "state": "open" } }
+        },
+        {
+          "op": "open_address",
+          "address": "?order=name&page=1&secret=x",
+          "expect": { "page": 1, "order": "name", "filters": {} }
+        },
+        {
+          "op": "open_address",
+          "address": "?order=secret&page=1",
+          "expect": { "page": 1, "order": "date", "filters": {} }
+        }
+      ]
+    }
+  ]
+}

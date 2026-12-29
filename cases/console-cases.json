@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "about": "Commands that a person or a machine runs. The application has two orders of the customer 'north'. 'terminal' says if a person is there, and 'answer' is what they type. 'out' is the result, 'err' is everything else, and 'shows' says if 'look_for' is in one of them.",
+  "orders": { "north": 2 },
+  "commands": {
+    "orders:count": { "needs": [] },
+    "orders:erase": { "needs": ["customer"] },
+    "orders:send": { "needs": [] }
+  },
+  "options": ["--yes", "--plan", "--json"],
+  "cases": [
+    {
+      "name": "c01 it worked",
+      "steps": [
+        { "op": "run", "args": ["orders:count"], "expect": { "code": 0, "out": "2 orders" } }
+      ]
+    },
+    {
+      "name": "c02 it ran, and failed",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:count"],
+          "down": ["database"],
+          "expect": { "code": 1, "out": "" }
+        }
+      ]
+    },
+    {
+      "name": "c03 the call is wrong, and it says what",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:cont"],
+          "expect": { "code": 2, "err": "unknown command: orders:cont" }
+        },
+        {
+          "op": "run",
+          "args": ["orders:count", "--al"],
+          "expect": { "code": 2, "err": "unknown option: --al" }
+        },
+        {
+          "op": "run",
+          "args": ["orders:erase"],
+          "expect": { "code": 2, "err": "missing: customer" }
+        }
+      ]
+    },
+    {
+      "name": "c04 with no terminal it does not ask: it refuses, and names the option",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:erase", "north"],
+          "expect": { "code": 3, "err": "confirm with --yes", "erased": 0 }
+        }
+      ]
+    },
+    {
+      "name": "c05 with no terminal, the option confirms",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:erase", "north", "--yes"],
+          "expect": { "code": 0, "erased": 2 }
+        }
+      ]
+    },
+    {
+      "name": "c06 in a terminal it says what it will do, and asks",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:erase", "north"],
+          "terminal": true,
+          "answer": "n",
+          "expect": { "asked": "erase 2 orders of north?", "code": 0, "erased": 0 }
+        },
+        {
+          "op": "run",
+          "args": ["orders:erase", "north"],
+          "terminal": true,
+          "answer": "",
+          "expect": { "code": 0, "erased": 0 }
+        },
+        {
+          "op": "run",
+          "args": ["orders:erase", "north"],
+          "terminal": true,
+          "answer": "y",
+          "expect": { "code": 0, "erased": 2 }
+        }
+      ]
+    },
+    {
+      "name": "c11 a secret as an option is refused",
+      "steps": [
+        {
+          "op": "run",
+          "args": ["orders:send", "--key=k-111"],
+          "look_for": "k-111",
+          "expect": { "code": 2, "err": "unknown option: --key", "shows": false }
+        }
+      ]
+    }
+  ]
+}

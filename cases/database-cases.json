@@ -1,0 +1,535 @@
+{
+  "format": 1,
+  "about": "Changes of the structure of a database, and writes inside a transaction. Every case starts with the migration 0001_base applied, unless it says 'empty'. 'dies_after' is where the process stops.",
+  "migrations": {
+    "0001_base": {
+      "steps": [
+        { "do": "add_table", "table": "invoice", "columns": ["state", "note"] },
+        { "do": "add_table", "table": "receipt", "columns": ["invoice"] }
+      ]
+    },
+    "0002_comment": {
+      "steps": [
+        { "do": "add_column", "table": "invoice", "column": "comment" },
+        { "do": "copy", "table": "invoice", "from": "note", "to": "comment" }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "d01 the payment and its receipt are written together",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "done" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "paid" } },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "invoice": "i1" } }
+      ]
+    },
+    {
+      "name": "d02 the second part fails, and the first is undone",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            { "do": "fail", "code": "receipt_refused" }
+          ],
+          "expect": { "result": "undone", "code": "receipt_refused" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } }
+      ]
+    },
+    {
+      "name": "d03 an inner failure undoes everything",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            {
+              "do": "inner",
+              "steps": [
+                { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } },
+                { "do": "fail", "code": "receipt_refused" }
+              ]
+            }
+          ],
+          "expect": { "result": "undone", "code": "receipt_refused" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "d04 an inner failure that the code caught still undoes everything",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            {
+              "do": "inner",
+              "caught": true,
+              "steps": [{ "do": "fail", "code": "receipt_refused" }]
+            },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "undone", "code": "receipt_refused" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "d05 the inner work ends well, and the outer one fails",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "inner",
+              "steps": [
+                { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+              ]
+            },
+            { "do": "fail", "code": "payment_refused" }
+          ],
+          "expect": { "result": "undone" }
+        },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "d06 the database ends the transaction in the middle, and nothing after it is written",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            { "do": "ended_by_database" },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "undone", "code": "transaction_ended" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "d07 the database ends the transaction in the last step",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            { "do": "ended_by_database" }
+          ],
+          "expect": { "result": "undone", "code": "transaction_ended" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } }
+      ]
+    },
+    {
+      "name": "d08 the row was not there, and nothing else is written",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "undone", "code": "invoice_not_open" }
+        },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "missing": true } }
+      ]
+    },
+    {
+      "name": "d09 with no code of its own, the wrong count has one",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i9",
+              "set": { "state": "paid" },
+              "rows": 1
+            }
+          ],
+          "expect": { "result": "undone", "code": "rows_unexpected" }
+        }
+      ]
+    },
+    {
+      "name": "d11 a change that may find nothing says nothing",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "change", "table": "invoice", "id": "i9", "set": { "state": "paid" } }],
+          "expect": { "result": "done" }
+        }
+      ]
+    },
+    {
+      "name": "d12 the mail goes out after the commit",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            }
+          ],
+          "then": ["mail"],
+          "expect": { "result": "done", "called": ["mail"] }
+        }
+      ]
+    },
+    {
+      "name": "d13 the write is undone, and there is no mail",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            }
+          ],
+          "then": ["mail"],
+          "expect": { "result": "undone", "called": [] }
+        }
+      ]
+    },
+    {
+      "name": "d17 a text with SQL inside is only a text",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "insert",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "open", "note": "x'); DROP TABLE invoice; --" }
+            }
+          ],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "get",
+          "table": "invoice",
+          "id": "i1",
+          "expect": { "note": "x'); DROP TABLE invoice; --" }
+        }
+      ]
+    },
+    {
+      "name": "d18 a column name from outside is refused",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            { "do": "change", "table": "invoice", "id": "i1", "set": { "state = 'paid' --": "x" } }
+          ],
+          "expect": { "result": "undone", "code": "name_invalid" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } }
+      ]
+    },
+    {
+      "name": "d19 a removal with no condition is refused",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [{ "do": "remove", "table": "invoice", "where": {} }],
+          "expect": { "result": "undone", "code": "condition_required" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } }
+      ]
+    },
+    {
+      "name": "d24 the last step fails, and the code catches it",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            {
+              "do": "inner",
+              "caught": true,
+              "steps": [
+                { "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }
+              ]
+            }
+          ],
+          "expect": { "result": "undone", "code": "repeated" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } }
+      ]
+    },
+    {
+      "name": "d25 the receipt was already there, and the payment stays",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            { "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "paid" },
+              "where": { "state": "open" },
+              "rows": 1,
+              "code": "invoice_not_open"
+            },
+            {
+              "do": "insert",
+              "table": "receipt",
+              "id": "r1",
+              "set": { "invoice": "other" },
+              "if_absent": true
+            }
+          ],
+          "expect": { "result": "done" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "paid" } },
+        { "op": "get", "table": "receipt", "id": "r1", "expect": { "invoice": "i1" } },
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "change",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "open" },
+              "where": { "state": "paid" }
+            },
+            { "do": "insert", "table": "receipt", "id": "r1", "set": { "invoice": "i1" } }
+          ],
+          "expect": { "result": "undone" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "paid" } }
+      ]
+    },
+    {
+      "name": "m01 an empty database receives every migration, in order",
+      "empty": true,
+      "steps": [
+        {
+          "op": "migrate",
+          "files": ["0002_comment", "0001_base"],
+          "expect": { "applied": ["0001_base", "0002_comment"] }
+        },
+        { "op": "migrate", "files": ["0001_base", "0002_comment"], "expect": { "applied": [] } }
+      ]
+    },
+    {
+      "name": "m02 only what is missing is applied",
+      "steps": [
+        {
+          "op": "migrate",
+          "files": ["0001_base", "0002_comment"],
+          "expect": { "applied": ["0002_comment"] }
+        }
+      ]
+    },
+    {
+      "name": "m07 it dies halfway, and the next run finishes",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [
+            {
+              "do": "insert",
+              "table": "invoice",
+              "id": "i1",
+              "set": { "state": "open", "note": "call the school" }
+            }
+          ],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "migrate",
+          "files": ["0001_base", "0002_comment"],
+          "dies_after": 1,
+          "expect": { "error": "died", "applied": [] }
+        },
+        { "op": "version", "expect": { "version": "0001_base" } },
+        {
+          "op": "migrate",
+          "files": ["0001_base", "0002_comment"],
+          "expect": { "applied": ["0002_comment"] }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "comment": "call the school" } }
+      ]
+    },
+    {
+      "name": "d49 every row is removed only by the operation that says so",
+      "steps": [
+        {
+          "op": "write",
+          "steps": [{ "do": "insert", "table": "invoice", "id": "i1", "set": { "state": "open" } }],
+          "expect": { "result": "done" }
+        },
+        {
+          "op": "write",
+          "steps": [{ "do": "remove", "table": "invoice", "where": {} }],
+          "expect": { "result": "undone", "code": "condition_required" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "state": "open" } },
+        {
+          "op": "write",
+          "steps": [{ "do": "remove_all", "table": "invoice" }],
+          "expect": { "result": "done" }
+        },
+        { "op": "get", "table": "invoice", "id": "i1", "expect": { "missing": true } }
+      ]
+    }
+  ]
+}

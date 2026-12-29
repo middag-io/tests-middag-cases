@@ -1,0 +1,394 @@
+{
+  "format": 1,
+  "about": "Files that somebody sends, keeps and downloads. Every case starts with no file and no row. 'dies' says where the process stops: in the middle of the content. 'write' and 'read' are of a file by its path.",
+  "limit_bytes": 64,
+  "types": {
+    "image/svg+xml": { "starts": "<svg", "extensions": ["svg"] },
+    "application/rss+xml": { "starts": "<rss", "extensions": ["rss"] },
+    "text/xml": { "starts": "<?xml", "extensions": ["xml"] },
+    "application/pdf": { "starts": "%PDF-", "extensions": ["pdf"] },
+    "image/gif": { "starts": "GIF89a", "extensions": ["gif"] }
+  },
+  "cases": [
+    {
+      "name": "f01 a file is kept and read back",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "expect": { "stored": true, "size": 20, "type": "application/pdf" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "body": "%PDF-1.7 invoice 812" } }
+      ]
+    },
+    {
+      "name": "f02 it dies in the middle of the content",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "dies": "content",
+          "expect": { "error": "died" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
+        { "op": "store", "expect": { "objects": 0, "temporary": 0 } }
+      ]
+    },
+    {
+      "name": "f05 a byte changes on the way",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "corrupted": true,
+          "expect": { "error": "digest_mismatch" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
+        { "op": "store", "expect": { "objects": 0 } }
+      ]
+    },
+    {
+      "name": "f08 another content with the same id is refused",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 813",
+          "expect": { "error": "conflict" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "body": "%PDF-1.7 invoice 812" } }
+      ]
+    },
+    {
+      "name": "f12 the name cannot write another header",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "a\r\nSet-Cookie: x=1.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "get",
+          "id": "f1",
+          "customer": "a",
+          "expect": { "filename": "aSet-Cookie: x=1.pdf" }
+        }
+      ]
+    },
+    {
+      "name": "f18 a page dressed as a picture",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "face.gif",
+          "body": "<html><script>steal()</script></html>",
+          "expect": { "error": "type_not_allowed" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
+        { "op": "store", "expect": { "objects": 0 } }
+      ]
+    },
+    {
+      "name": "f19 the name says one type, and the content is another: it does not enter",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "report.pdf",
+          "body": "GIF89a face",
+          "expect": {}
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
+        { "op": "store", "expect": { "objects": 0 } }
+      ]
+    },
+    {
+      "name": "f20 larger than the limit",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "expect": { "error": "too_large" }
+        },
+        { "op": "store", "expect": { "objects": 0, "temporary": 0 } }
+      ]
+    },
+    {
+      "name": "f21 it says that it is small, and it is not",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "size": 10,
+          "expect": { "error": "too_large" }
+        },
+        { "op": "store", "expect": { "objects": 0, "temporary": 0 } }
+      ]
+    },
+    {
+      "name": "f22 an empty file",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "",
+          "expect": { "error": "empty" }
+        }
+      ]
+    },
+    {
+      "name": "f23 a file is downloaded, unless the module declares that its type opens",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "face.gif",
+          "body": "GIF89a face",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "put",
+          "id": "f2",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "get",
+          "id": "f1",
+          "customer": "a",
+          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
+        },
+        {
+          "op": "get",
+          "id": "f2",
+          "customer": "a",
+          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
+        },
+        {
+          "op": "get",
+          "id": "f2",
+          "customer": "a",
+          "module_opens": ["application/pdf"],
+          "expect": { "disposition": "inline", "sniff": false, "cache": "private, no-store" }
+        },
+        {
+          "op": "get",
+          "id": "f1",
+          "customer": "a",
+          "module_opens": ["application/pdf"],
+          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
+        },
+        {
+          "op": "put",
+          "id": "f3",
+          "customer": "a",
+          "name": "logo.svg",
+          "body": "<svg onload=alert(1)>",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "get",
+          "id": "f3",
+          "customer": "a",
+          "module_opens": ["image/svg+xml"],
+          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
+        },
+        {
+          "op": "put",
+          "id": "x0",
+          "customer": "a",
+          "name": "news.rss",
+          "body": "<rss></rss>",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "get",
+          "id": "x0",
+          "customer": "a",
+          "module_opens": ["application/rss+xml"],
+          "expect": { "disposition": "attachment" }
+        },
+        {
+          "op": "put",
+          "id": "x1",
+          "customer": "a",
+          "name": "data.xml",
+          "body": "<?xml ?>",
+          "expect": { "stored": true }
+        },
+        {
+          "op": "get",
+          "id": "x1",
+          "customer": "a",
+          "module_opens": ["text/xml"],
+          "expect": { "disposition": "attachment" }
+        }
+      ]
+    },
+    {
+      "name": "f34 a path that is taken is not written over",
+      "steps": [
+        { "op": "write", "path": "a/report.txt", "body": "first", "expect": { "written": true } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "expect": { "error": "conflict" }
+        },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "first",
+          "expect": { "error": "conflict" }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "first" } }
+      ]
+    },
+    {
+      "name": "f35 writing over a path is asked for",
+      "steps": [
+        { "op": "write", "path": "a/report.txt", "body": "first", "expect": { "written": true } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "replace": true,
+          "expect": { "written": true }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "second" } }
+      ]
+    },
+    {
+      "name": "f36 writing over a path dies, and the old content is whole",
+      "steps": [
+        { "op": "write", "path": "a/report.txt", "body": "first", "expect": { "written": true } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "replace": true,
+          "dies": "content",
+          "expect": { "error": "died" }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "first" } }
+      ]
+    },
+    {
+      "name": "f37 a store that cannot keep a file whole refuses, until the risk is accepted",
+      "steps": [
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "first",
+          "lacks": "whole",
+          "expect": { "error": "store_not_whole" }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "error": "not_found" } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "first",
+          "lacks": "whole",
+          "accepts_risk": true,
+          "expect": { "written": true }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "first" } }
+      ]
+    },
+    {
+      "name": "f38 a store with no single step refuses, and an accepted risk does not write over",
+      "steps": [
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "first",
+          "lacks": "one_step",
+          "expect": { "error": "store_not_in_one_step" }
+        },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "first",
+          "lacks": "one_step",
+          "accepts_risk": true,
+          "expect": { "written": true }
+        },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "lacks": "one_step",
+          "accepts_risk": true,
+          "expect": { "error": "conflict" }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "first" } }
+      ]
+    },
+    {
+      "name": "f39 whoever asks to replace does not need the single step",
+      "steps": [
+        { "op": "write", "path": "a/report.txt", "body": "first", "expect": { "written": true } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "replace": true,
+          "lacks": "one_step",
+          "expect": { "written": true }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "second" } }
+      ]
+    },
+    {
+      "name": "f40 to ask to replace does not give up a whole file",
+      "steps": [
+        { "op": "write", "path": "a/report.txt", "body": "first", "expect": { "written": true } },
+        {
+          "op": "write",
+          "path": "a/report.txt",
+          "body": "second",
+          "replace": true,
+          "lacks": "whole",
+          "expect": { "error": "store_not_whole" }
+        },
+        { "op": "read", "path": "a/report.txt", "expect": { "body": "first" } }
+      ]
+    }
+  ]
+}

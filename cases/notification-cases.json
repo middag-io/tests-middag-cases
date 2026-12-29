@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "about": "Messages to a person, in and out of production. 'environment' says where the application runs, and the safe destination of each channel. An 'extension' runs inside a host, which said nothing when 'production' is absent. 'notify' tells one fact to one person, and 'run' sends what waits. 'to' is where the last e-mail went.",
+  "secret": "only-for-the-cases",
+  "people": { "maria": { "address": "maria@north.example" } },
+  "kinds": {
+    "receipt": { "channels": ["inside", "email"], "needs": ["name"] },
+    "week": { "channels": ["email"], "needs": [], "text": "Your week: {link}" }
+  },
+  "cases": [
+    {
+      "name": "n54 out of production the e-mail goes to the safe destination, and to nobody else",
+      "steps": [
+        { "op": "environment", "production": false, "safe": { "email": "team@test.example" } },
+        { "op": "notify", "at": 0, "kind": "week", "fact": "f1", "person": "maria" },
+        {
+          "op": "run",
+          "at": 0,
+          "expect": { "sent": ["email week maria 1"], "to": ["team@test.example"] }
+        }
+      ]
+    },
+    {
+      "name": "n55 out of production a channel with no safe destination sends nothing, also what is owed",
+      "steps": [
+        { "op": "environment", "production": false, "safe": {} },
+        {
+          "op": "notify",
+          "at": 0,
+          "kind": "receipt",
+          "fact": "f1",
+          "person": "maria",
+          "values": { "name": "Maria" }
+        },
+        {
+          "op": "run",
+          "at": 0,
+          "expect": { "sent": [], "to": [], "dropped": ["email receipt maria not_production"] }
+        }
+      ]
+    },
+    {
+      "name": "n56 in an extension, a host that does not say which environment it is counts as production",
+      "steps": [
+        { "op": "environment", "extension": true },
+        { "op": "notify", "at": 0, "kind": "week", "fact": "f1", "person": "maria" },
+        {
+          "op": "run",
+          "at": 0,
+          "expect": { "sent": ["email week maria 1"], "to": ["maria@north.example"] }
+        },
+        { "op": "environment", "extension": true, "production": false },
+        { "op": "notify", "at": 1, "kind": "week", "fact": "f2", "person": "maria" },
+        { "op": "run", "at": 1, "expect": { "sent": [], "to": [] } }
+      ]
+    }
+  ]
+}

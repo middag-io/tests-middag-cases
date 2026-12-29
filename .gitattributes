@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# Composer installs the package without these
+/.gitattributes export-ignore
+/.github export-ignore

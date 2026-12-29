@@ -1,0 +1,169 @@
+{
+  "format": 1,
+  "about": "Work that starts by the clock. A schedule with no 'zone' is in UTC. 'tick' is a process that wakes up and looks: it says what it started, for which time ('due'), and what it skipped because the run before did not end. A run goes on until 'end', or until 'turn_s' passes. The times are real: in New York the clock jumped from 02:00 to 03:00 on 2026-03-08, and went back from 02:00 to 01:00 on 2026-11-01.",
+  "schedules": {
+    "nightly": { "cron": "0 3 * * *" },
+    "quarter": { "cron": "*/15 * * * *" },
+    "local": { "cron": "30 2 * * *", "zone": "America/New_York" },
+    "local_early": { "cron": "30 1 * * *", "zone": "America/New_York" }
+  },
+  "turn_s": 3600,
+  "cases": [
+    {
+      "name": "t01 it runs at its time, and not before",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["nightly"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T02:59Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-05-01T03:00Z", "expect": { "started": ["nightly"] } },
+        { "op": "end", "at": "2026-05-01T03:01Z", "name": "nightly", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-01T03:02Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-05-02T03:00Z", "expect": { "started": ["nightly"] } }
+      ]
+    },
+    {
+      "name": "t02 the clock of the host is late, and it still runs",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["nightly"], "expect": {} },
+        {
+          "op": "tick",
+          "at": "2026-05-01T03:07Z",
+          "expect": { "started": ["nightly"], "due": ["2026-05-01T03:00Z"] }
+        }
+      ]
+    },
+    {
+      "name": "t03 four days off give one run, and not four",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["nightly"], "expect": {} },
+        {
+          "op": "tick",
+          "at": "2026-05-05T10:00Z",
+          "expect": { "started": ["nightly"], "due": ["2026-05-05T03:00Z"] }
+        },
+        { "op": "end", "at": "2026-05-05T10:01Z", "name": "nightly", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-05T10:02Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-05-06T03:00Z", "expect": { "started": ["nightly"] } }
+      ]
+    },
+    {
+      "name": "t04 what is asked at every quarter of an hour",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:01Z", "only": ["quarter"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:14Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-05-01T00:15Z", "expect": { "started": ["quarter"] } },
+        { "op": "end", "at": "2026-05-01T00:16Z", "name": "quarter", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:30Z", "expect": { "started": ["quarter"] } }
+      ]
+    },
+    {
+      "name": "t06 the run before did not end, so this one does not start",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["quarter"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:15Z", "expect": { "started": ["quarter"] } },
+        {
+          "op": "tick",
+          "at": "2026-05-01T00:30Z",
+          "expect": { "started": [], "skipped": ["quarter"] }
+        },
+        { "op": "end", "at": "2026-05-01T00:40Z", "name": "quarter", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:45Z", "expect": { "started": ["quarter"] } }
+      ]
+    },
+    {
+      "name": "t07 what was skipped is not run later in a line",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["quarter"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:15Z", "expect": { "started": ["quarter"] } },
+        { "op": "tick", "at": "2026-05-01T00:30Z", "expect": { "skipped": ["quarter"] } },
+        { "op": "tick", "at": "2026-05-01T00:45Z", "expect": { "skipped": ["quarter"] } },
+        { "op": "end", "at": "2026-05-01T00:46Z", "name": "quarter", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:47Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-05-01T01:00Z", "expect": { "started": ["quarter"] } }
+      ]
+    },
+    {
+      "name": "t08 the process died: its turn ends, and another one runs",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["quarter"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:15Z", "expect": { "started": ["quarter"] } },
+        { "op": "tick", "at": "2026-05-01T00:30Z", "expect": { "skipped": ["quarter"] } },
+        { "op": "tick", "at": "2026-05-01T01:15Z", "expect": { "started": ["quarter"] } }
+      ]
+    },
+    {
+      "name": "t09 who came back late does not end the run of another",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["quarter"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T00:15Z", "expect": { "runs": [1] } },
+        { "op": "tick", "at": "2026-05-01T01:15Z", "expect": { "runs": [2] } },
+        {
+          "op": "end",
+          "at": "2026-05-01T01:16Z",
+          "name": "quarter",
+          "run": 1,
+          "ok": true,
+          "expect": { "ended": false }
+        },
+        { "op": "tick", "at": "2026-05-01T01:30Z", "expect": { "skipped": ["quarter"] } }
+      ]
+    },
+    {
+      "name": "t10 a time of the place: the day that has no 02:30 runs at once after the change",
+      "steps": [
+        { "op": "start", "at": "2026-03-07T12:00Z", "only": ["local"], "expect": {} },
+        { "op": "tick", "at": "2026-03-08T06:59Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-03-08T07:00Z", "expect": { "started": ["local"] } },
+        { "op": "end", "at": "2026-03-08T07:01Z", "name": "local", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-03-08T12:00Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-03-09T06:30Z", "expect": { "started": ["local"] } }
+      ]
+    },
+    {
+      "name": "t11 a time of the place: the day that has 01:30 twice runs once",
+      "steps": [
+        { "op": "start", "at": "2026-10-31T12:00Z", "only": ["local_early"], "expect": {} },
+        { "op": "tick", "at": "2026-11-01T05:30Z", "expect": { "started": ["local_early"] } },
+        { "op": "end", "at": "2026-11-01T05:31Z", "name": "local_early", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-11-01T06:30Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-11-02T06:30Z", "expect": { "started": ["local_early"] } }
+      ]
+    },
+    {
+      "name": "t12 a time of the place that is not a time of the server",
+      "steps": [
+        { "op": "start", "at": "2026-07-01T00:00Z", "only": ["local"], "expect": {} },
+        { "op": "tick", "at": "2026-07-01T02:30Z", "expect": { "started": [] } },
+        { "op": "tick", "at": "2026-07-01T06:30Z", "expect": { "started": ["local"] } }
+      ]
+    },
+    {
+      "name": "t18 a person runs it now, by the same path",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["nightly"], "expect": {} },
+        {
+          "op": "run",
+          "at": "2026-05-01T01:00Z",
+          "name": "nightly",
+          "by": "ana",
+          "expect": { "started": true, "by": "ana" }
+        },
+        { "op": "end", "at": "2026-05-01T01:01Z", "name": "nightly", "ok": true, "expect": {} },
+        { "op": "tick", "at": "2026-05-01T03:00Z", "expect": { "started": ["nightly"] } }
+      ]
+    },
+    {
+      "name": "t19 a person does not run it over another run",
+      "steps": [
+        { "op": "start", "at": "2026-05-01T00:00Z", "only": ["nightly"], "expect": {} },
+        { "op": "tick", "at": "2026-05-01T03:00Z", "expect": { "started": ["nightly"] } },
+        {
+          "op": "run",
+          "at": "2026-05-01T03:01Z",
+          "name": "nightly",
+          "by": "ana",
+          "expect": { "started": false, "code": "already_running" }
+        }
+      ]
+    }
+  ]
+}

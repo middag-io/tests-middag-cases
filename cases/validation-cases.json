@@ -1,0 +1,369 @@
+{
+  "format": 1,
+  "about": "Each case reads one input against a schema of 'world'. 'from' says where it came from: 'json', 'form' (a page, where everything is text) or 'event' (a format that another system defines). 'errors' has the path and the code of each one, in the order of the schema. 'shows_input' says if the answer repeats what was received.",
+  "world": {
+    "max_text": 10000,
+    "schemas": {
+      "person": {
+        "name": { "type": "text", "required": true, "max": 10 },
+        "age": { "type": "integer", "min": 0, "max": 150 },
+        "active": { "type": "boolean" },
+        "born": { "type": "date" },
+        "role": { "type": "text", "one_of": ["student", "teacher"] },
+        "password": { "type": "text", "trim": false, "max": 4096 }
+      },
+      "contract": {
+        "title": { "type": "text", "required": true },
+        "address": {
+          "type": "map",
+          "required": true,
+          "fields": {
+            "city": { "type": "text", "required": true },
+            "zip": { "type": "text", "max": 8 }
+          }
+        },
+        "tags": { "type": "list", "max": 3, "of": { "type": "text", "max": 5 } }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "v01 a good input comes out with its types",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": {
+            "name": "Ana",
+            "age": 30,
+            "active": true,
+            "born": "2000-02-29",
+            "role": "student"
+          },
+          "expect": {
+            "ok": true,
+            "value": {
+              "name": "Ana",
+              "age": 30,
+              "active": true,
+              "born": "2000-02-29",
+              "role": "student"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "v02 every error comes at once, with its field",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "age": -1, "born": "2026-02-30", "role": "director" },
+          "expect": {
+            "ok": false,
+            "errors": [
+              ["name", "required"],
+              ["age", "too_small"],
+              ["born", "wrong_type"],
+              ["role", "not_allowed"]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "v03 the answer does not repeat what was received",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "age": "S3cr3t-value", "role": "S3cr3t-value" },
+          "expect": {
+            "ok": false,
+            "errors": [
+              ["age", "wrong_type"],
+              ["role", "not_allowed"]
+            ],
+            "shows_input": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "v04 in our API, a field that nobody declared is refused by its name",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "is_admin": true },
+          "expect": { "ok": false, "errors": [["is_admin", "unknown_field"]] }
+        },
+        {
+          "op": "read",
+          "schema": "contract",
+          "from": "json",
+          "input": { "title": "A", "address": { "city": "Rio", "planet": "x" } },
+          "expect": { "ok": false, "errors": [["address.planet", "unknown_field"]] }
+        }
+      ]
+    },
+    {
+      "name": "v05 from another system, it is left out and never arrives",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "event",
+          "input": { "name": "Ana", "is_admin": true },
+          "expect": { "ok": true, "value": { "name": "Ana" } }
+        }
+      ]
+    },
+    {
+      "name": "v06 in JSON, a type is not guessed",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "age": "30" },
+          "expect": { "ok": false, "errors": [["age", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "active": "false" },
+          "expect": { "ok": false, "errors": [["active", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": 12 },
+          "expect": { "ok": false, "errors": [["name", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "age": 30.5 },
+          "expect": { "ok": false, "errors": [["age", "wrong_type"]] }
+        }
+      ]
+    },
+    {
+      "name": "v07 in a form, the text becomes the declared type, whole or not at all",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "Ana", "age": "30" },
+          "expect": { "ok": true, "value": { "name": "Ana", "age": 30 } }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "Ana", "age": "30abc" },
+          "expect": { "ok": false, "errors": [["age", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "Ana", "age": "1e3" },
+          "expect": { "ok": false, "errors": [["age", "wrong_type"]] }
+        }
+      ]
+    },
+    {
+      "name": "v08 false and zero are values",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "age": 0, "active": false },
+          "expect": { "ok": true, "value": { "name": "Ana", "age": 0, "active": false } }
+        }
+      ]
+    },
+    {
+      "name": "v09 not sent and sent as null are different",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "age": null },
+          "expect": { "ok": true, "value": { "name": "Ana", "age": null } }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": null },
+          "expect": { "ok": false, "errors": [["name", "required"]] }
+        }
+      ]
+    },
+    {
+      "name": "v10 an empty field of a form is a field with nothing",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "Ana", "age": "", "born": "" },
+          "expect": { "ok": true, "value": { "name": "Ana", "age": null, "born": null } }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "   " },
+          "expect": { "ok": false, "errors": [["name", "required"]] }
+        }
+      ]
+    },
+    {
+      "name": "v11 the spaces around a text go, and those of a password stay",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "form",
+          "input": { "name": "  Ana ", "password": " a b " },
+          "expect": { "ok": true, "value": { "name": "Ana", "password": " a b " } }
+        }
+      ]
+    },
+    {
+      "name": "v12 the length counts letters, and not bytes",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "áéíóúâêôãõ" },
+          "expect": { "ok": true }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "áéíóúâêôãõç" },
+          "expect": { "ok": false, "errors": [["name", "too_long"]] }
+        }
+      ]
+    },
+    {
+      "name": "v13 a text and a list have a limit even when nobody wrote one",
+      "steps": [
+        { "op": "long_text", "schema": "contract", "length": 10000, "expect": { "ok": true } },
+        {
+          "op": "long_text",
+          "schema": "contract",
+          "length": 10001,
+          "expect": { "ok": false, "errors": [["title", "too_long"]] }
+        },
+        {
+          "op": "read",
+          "schema": "contract",
+          "from": "json",
+          "input": { "title": "A", "address": { "city": "Rio" }, "tags": ["a", "b", "c", "d"] },
+          "expect": { "ok": false, "errors": [["tags", "too_long"]] }
+        }
+      ]
+    },
+    {
+      "name": "v14 a date has one format, and exists",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "born": "11/12/2026" },
+          "expect": { "ok": false, "errors": [["born", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "born": "next monday" },
+          "expect": { "ok": false, "errors": [["born", "wrong_type"]] }
+        },
+        {
+          "op": "read",
+          "schema": "person",
+          "from": "json",
+          "input": { "name": "Ana", "born": "2025-02-29" },
+          "expect": { "ok": false, "errors": [["born", "wrong_type"]] }
+        }
+      ]
+    },
+    {
+      "name": "v15 the path says where, inside a map and a list",
+      "steps": [
+        {
+          "op": "read",
+          "schema": "contract",
+          "from": "json",
+          "input": { "title": "A", "address": { "zip": "123456789" }, "tags": ["ok", "toolong"] },
+          "expect": {
+            "ok": false,
+            "errors": [
+              ["address.city", "required"],
+              ["address.zip", "too_long"],
+              ["tags.1", "too_long"]
+            ]
+          }
+        },
+        {
+          "op": "read",
+          "schema": "contract",
+          "from": "json",
+          "input": { "title": "A", "address": "Rio" },
+          "expect": { "ok": false, "errors": [["address", "wrong_type"]] }
+        }
+      ]
+    },
+    {
+      "name": "v16 what cannot be read is another answer",
+      "steps": [
+        {
+          "op": "answer",
+          "body": "{\"name\":",
+          "type": "application/json",
+          "expect": { "status": 400 }
+        },
+        { "op": "answer", "body": "<a/>", "type": "application/xml", "expect": { "status": 415 } },
+        {
+          "op": "answer",
+          "body": "[1]",
+          "type": "application/json",
+          "expect": { "status": 422, "code": "validation_failed" }
+        },
+        {
+          "op": "answer",
+          "body": "{\"name\":\"Ana\"}",
+          "type": "application/json",
+          "expect": { "status": 200 }
+        },
+        {
+          "op": "answer",
+          "body": "{}",
+          "type": "application/json",
+          "expect": { "status": 422, "code": "validation_failed" }
+        }
+      ]
+    }
+  ]
+}

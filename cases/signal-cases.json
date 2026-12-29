@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "about": "The id that follows a request, and the errors that are reported. Every case starts a new application, whose ids are r-1, r-2 and so on. 'sent_id' came from outside. 'passes_by' is how many layers of the code the same error passed. 'reports' counts what was reported.",
+  "version": "2.1.0",
+  "environment": "production",
+  "cases": [
+    {
+      "name": "o01 each request has an id of ours, and the answer brings it",
+      "steps": [
+        { "op": "request", "expect": { "id": "r-1", "answer_id": "r-1", "log_id": "r-1" } },
+        { "op": "request", "expect": { "id": "r-2" } }
+      ]
+    },
+    {
+      "name": "o02 the job and the call that come from it carry the same id",
+      "steps": [
+        {
+          "op": "request",
+          "starts_job": true,
+          "calls": true,
+          "expect": { "job_id": "r-1", "call_id": "r-1" }
+        }
+      ]
+    },
+    {
+      "name": "o03 the id that a stranger sends is not ours",
+      "steps": [
+        {
+          "op": "request",
+          "sent_id": "x-9",
+          "expect": { "id": "r-1", "answer_id": "r-1", "from_outside": null }
+        }
+      ]
+    },
+    {
+      "name": "o04 the id of a system that we trust goes beside ours",
+      "steps": [
+        {
+          "op": "request",
+          "sent_id": "x-9",
+          "trusted": true,
+          "expect": { "id": "r-1", "from_outside": "x-9" }
+        },
+        {
+          "op": "request",
+          "sent_id": "x\n{\"level\":\"error\"}",
+          "trusted": true,
+          "expect": { "id": "r-2", "from_outside": null }
+        }
+      ]
+    },
+    {
+      "name": "o13 a failure that nobody expected is reported once",
+      "steps": [
+        { "op": "fail", "code": "internal_error", "expect": { "status": 500, "reports": 1 } },
+        { "op": "fail", "code": "internal_error", "passes_by": 3, "expect": { "reports": 1 } }
+      ]
+    },
+    {
+      "name": "o14 a refusal is not a failure",
+      "steps": [
+        {
+          "op": "fail",
+          "code": "forbidden",
+          "expected": 403,
+          "expect": { "status": 403, "reports": 0 }
+        },
+        {
+          "op": "fail",
+          "code": "not_found",
+          "expected": 404,
+          "expect": { "status": 404, "reports": 0 }
+        }
+      ]
+    },
+    {
+      "name": "o16 who receives the reports is down, and the answer does not change",
+      "steps": [
+        {
+          "op": "fail",
+          "code": "internal_error",
+          "reporter": "down",
+          "expect": { "status": 500, "reports": 0, "broke": false }
+        }
+      ]
+    },
+    {
+      "name": "o17 with reporting on and nowhere to report, it says so at the start",
+      "steps": [
+        {
+          "op": "begin",
+          "reporting": true,
+          "reporter": null,
+          "expect": { "warning": "no_error_destination" }
+        },
+        { "op": "begin", "reporting": true, "reporter": "x", "expect": { "warning": null } },
+        { "op": "begin", "reporting": false, "reporter": null, "expect": { "warning": null } }
+      ]
+    }
+  ]
+}
