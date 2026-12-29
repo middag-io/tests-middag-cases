@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "about": "A page that the server describes and the browser draws. 'draw' receives a description, 'read' an answer, 'write' a text from a person, and 'link' an address to open. 'declared' has the kinds of address that the application allows.",
+  "world": { "version": "2", "types": ["detail", "chart"], "site": "http://school.test" },
+  "cases": [
+    {
+      "name": "u03 a page of a version that is not known is loaded again, once",
+      "steps": [
+        {
+          "op": "draw",
+          "contract": { "version": "3", "blocks": [{ "key": "a", "type": "detail" }] },
+          "expect": { "does": "reload" }
+        },
+        {
+          "op": "draw",
+          "contract": { "version": "3", "blocks": [{ "key": "a", "type": "detail" }] },
+          "reloaded_for": "3",
+          "expect": { "does": "tell" }
+        }
+      ]
+    },
+    {
+      "name": "u04 a block that is not known does not take the others down",
+      "steps": [
+        {
+          "op": "draw",
+          "contract": {
+            "version": "2",
+            "blocks": [
+              { "key": "a", "type": "detail" },
+              { "key": "b", "type": "hologram" },
+              { "key": "c", "type": "detail" }
+            ]
+          },
+          "expect": { "does": "draw", "shown": ["a", "c"], "in_place": ["b"] }
+        }
+      ]
+    },
+    {
+      "name": "u05 a block that breaks does not take the others down",
+      "steps": [
+        {
+          "op": "draw",
+          "contract": {
+            "version": "2",
+            "blocks": [
+              { "key": "a", "type": "detail" },
+              { "key": "b", "type": "detail", "breaks": true },
+              { "key": "c", "type": "detail" }
+            ]
+          },
+          "expect": { "does": "draw", "shown": ["a", "c"], "in_place": ["b"] }
+        }
+      ]
+    },
+    {
+      "name": "u06 each state is told in words",
+      "steps": [
+        { "op": "read", "answer": { "state": "waiting" }, "expect": { "shows": "loading" } },
+        {
+          "op": "read",
+          "answer": { "state": "ok", "items": ["x"] },
+          "expect": { "shows": "content" }
+        },
+        {
+          "op": "read",
+          "answer": { "state": "ok", "items": [] },
+          "expect": { "shows": "empty", "text": "nothing_yet" }
+        },
+        {
+          "op": "read",
+          "answer": { "state": "ok", "items": [], "filtered": true },
+          "expect": { "shows": "empty", "text": "nothing_found" }
+        }
+      ]
+    },
+    {
+      "name": "u09 what a person typed is text, and never code",
+      "steps": [
+        {
+          "op": "write",
+          "text": "<img src=x onerror=alert(1)>",
+          "expect": { "runs": false, "reads": "<img src=x onerror=alert(1)>" }
+        }
+      ]
+    },
+    {
+      "name": "u10 an address opens only when it is one of a page",
+      "steps": [
+        { "op": "link", "to": "/people/7", "expect": { "opens": true } },
+        { "op": "link", "to": "https://example.org/a", "expect": { "opens": true } },
+        { "op": "link", "to": "javascript:alert(1)", "expect": { "opens": false } },
+        { "op": "link", "to": " JavaScript:alert(1)", "expect": { "opens": false } },
+        { "op": "link", "to": "java\nscript:alert(1)", "expect": { "opens": false } },
+        { "op": "link", "to": "data:text/html,x", "expect": { "opens": false } },
+        { "op": "link", "to": "//example.org/a", "expect": { "opens": false } }
+      ]
+    },
+    {
+      "name": "u12 an address of our own site opens, and one that only looks like it does not",
+      "steps": [
+        { "op": "link", "to": "http://school.test/people/7", "expect": { "opens": true } },
+        { "op": "link", "to": "http://school.test", "expect": { "opens": true } },
+        { "op": "link", "to": "http://school.test.example.org/", "expect": { "opens": false } },
+        { "op": "link", "to": "http://school.test@example.org/", "expect": { "opens": false } },
+        { "op": "link", "to": "http://example.org/a", "expect": { "opens": false } }
+      ]
+    },
+    {
+      "name": "u13 e-mail and telephone open where the application declares them",
+      "steps": [
+        { "op": "link", "to": "mailto:office@example.org", "expect": { "opens": false } },
+        { "op": "link", "to": "tel:+12025550123", "expect": { "opens": false } },
+        {
+          "op": "link",
+          "to": "mailto:office@example.org",
+          "declared": ["mailto", "tel"],
+          "expect": { "opens": true }
+        },
+        {
+          "op": "link",
+          "to": "tel:+12025550123",
+          "declared": ["mailto", "tel"],
+          "expect": { "opens": true }
+        },
+        {
+          "op": "link",
+          "to": "tel:+12025550123",
+          "declared": ["mailto"],
+          "expect": { "opens": false }
+        },
+        {
+          "op": "link",
+          "to": "javascript:alert(1)",
+          "declared": ["mailto", "tel"],
+          "expect": { "opens": false }
+        }
+      ]
+    }
+  ]
+}

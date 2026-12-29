@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "about": "The modules of an application, and what each one needs. One with 'optional' can be switched off, and one with 'outside' was written by somebody else. 'on' is in the order of the start.",
+  "cases": [
+    {
+      "name": "m01 who is needed starts first",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [
+            { "name": "reports", "needs": ["enrolment"] },
+            { "name": "enrolment", "needs": ["people"] },
+            { "name": "people" }
+          ],
+          "expect": { "ok": true, "on": ["people", "enrolment", "reports"], "off": {} }
+        }
+      ]
+    },
+    {
+      "name": "m02 with no need between them, the order of the list stays",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [{ "name": "b" }, { "name": "a" }, { "name": "c" }],
+          "expect": { "ok": true, "on": ["b", "a", "c"] }
+        }
+      ]
+    },
+    {
+      "name": "m03 two that need each other are an error, and the way is told",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [
+            { "name": "a", "needs": ["b"] },
+            { "name": "b", "needs": ["a"] }
+          ],
+          "expect": { "ok": false, "code": "module_circular", "who": ["a", "b"] }
+        }
+      ]
+    },
+    {
+      "name": "m04 two with the same name are an error",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [{ "name": "a" }, { "name": "a" }],
+          "expect": { "ok": false, "code": "module_repeated", "who": ["a"] }
+        }
+      ]
+    },
+    {
+      "name": "m05 a part of the product that is missing stops the start",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [{ "name": "reports", "needs": ["enrolment"] }],
+          "expect": { "ok": false, "code": "module_missing", "who": ["enrolment", "reports"] }
+        }
+      ]
+    },
+    {
+      "name": "m07 our own part that fails stops the start",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [{ "name": "people", "fails": true }, { "name": "shop" }],
+          "expect": { "ok": false, "code": "module_failed", "who": ["people"] }
+        }
+      ]
+    },
+    {
+      "name": "m08 a module of somebody else that fails stays alone, and is told",
+      "steps": [
+        {
+          "op": "start",
+          "modules": [
+            { "name": "people" },
+            { "name": "extra", "optional": true, "outside": true, "fails": true },
+            { "name": "extra_2", "needs": ["extra"], "optional": true, "outside": true }
+          ],
+          "expect": {
+            "ok": true,
+            "on": ["people"],
+            "off": { "extra": "failed", "extra_2": "needs extra" }
+          }
+        }
+      ]
+    }
+  ]
+}

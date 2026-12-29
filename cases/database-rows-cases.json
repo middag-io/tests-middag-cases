@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "about": "Lists, pages, sums and searches of rows. The customer is 'a' and the person is 'p1', unless the step says another. 'next' asks for the page after the last list. 'page' is the size when nobody asks for one, and 'page_max' is the largest.",
+  "page": 3,
+  "page_max": 4,
+  "cases": [
+    {
+      "name": "r03 the same code twice: the database refuses the second",
+      "steps": [
+        { "op": "add", "id": "d1", "title": "One", "code": "c1" },
+        {
+          "op": "add",
+          "id": "d2",
+          "title": "Two",
+          "code": "c1",
+          "expect": { "error": "repeated" }
+        },
+        {
+          "op": "add",
+          "id": "d3",
+          "title": "Three",
+          "code": "c1",
+          "customer": "b",
+          "expect": { "id": "d3" }
+        }
+      ]
+    },
+    {
+      "name": "r05 ten cents and twenty cents are thirty",
+      "steps": [
+        { "op": "add", "id": "d1", "title": "One", "amount": 10, "currency": "BRL" },
+        { "op": "add", "id": "d2", "title": "Two", "amount": 20, "currency": "BRL" },
+        { "op": "add", "id": "d3", "title": "Three", "amount": 5, "currency": "USD" },
+        { "op": "total", "expect": { "total": ["BRL 30", "USD 5"] } }
+      ]
+    },
+    {
+      "name": "r07 the caller asks for a thousand rows, and receives the largest page",
+      "steps": [
+        { "op": "add", "id": "d1", "title": "A" },
+        { "op": "add", "id": "d2", "title": "B" },
+        { "op": "add", "id": "d3", "title": "C" },
+        { "op": "add", "id": "d4", "title": "D" },
+        { "op": "add", "id": "d5", "title": "E" },
+        {
+          "op": "list",
+          "size": 1000,
+          "expect": { "ids": ["d1", "d2", "d3", "d4"], "size": 4, "more": true }
+        }
+      ]
+    },
+    {
+      "name": "r09 three documents with the same title: none repeats and none is lost",
+      "steps": [
+        { "op": "add", "id": "d1", "title": "Same" },
+        { "op": "add", "id": "d2", "title": "Same" },
+        { "op": "add", "id": "d3", "title": "Same" },
+        { "op": "list", "size": 1, "expect": { "ids": ["d1"], "more": true } },
+        { "op": "next", "size": 1, "expect": { "ids": ["d2"], "more": true } },
+        { "op": "next", "size": 1, "expect": { "ids": ["d3"], "more": false } }
+      ]
+    },
+    {
+      "name": "r37 a search has a largest size too, and says that there is more",
+      "steps": [
+        { "op": "add", "id": "d1", "title": "Plan 1" },
+        { "op": "add", "id": "d2", "title": "Plan 2" },
+        { "op": "add", "id": "d3", "title": "Plan 3" },
+        { "op": "add", "id": "d4", "title": "Plan 4" },
+        { "op": "add", "id": "d5", "title": "Plan 5" },
+        {
+          "op": "search",
+          "text": "plan",
+          "size": 1000,
+          "expect": { "ids": ["d1", "d2", "d3", "d4"], "count": 5, "more": true }
+        },
+        { "op": "search", "text": "plan 5", "expect": { "ids": ["d5"], "more": false } }
+      ]
+    }
+  ]
+}

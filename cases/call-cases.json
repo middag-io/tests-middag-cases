@@ -1,0 +1,849 @@
+{
+  "format": 1,
+  "about": "A request that our code sends to another system. Every case has its own network, in 'net'. In 'names', a list of lists is a name that gives another address each time. In 'answers', each address gives its answers in order and repeats the last one: 'takes_ms' is the time that it takes, and 'fails' says if the request had already left. An address with no entry answers 200. 'arrives' is how many times one request was delivered. 'trusts' has the inside names that the code allows. 'arrived' is what the other side received, and 'happened' counts the effects there. 'repeated_by' is who tries again, outside of the call. 'limit_ms' and 'max_bytes' of 'rules' are of a call that says none.",
+  "rules": {
+    "limit_ms": 30000,
+    "max_bytes": 10000000,
+    "tries": 3,
+    "waits_ms": [1000, 2000],
+    "hops": 5
+  },
+  "names": {
+    "api.example": ["8.8.8.8"],
+    "files.example": ["8.8.4.4"],
+    "inside.example": ["10.0.0.5"],
+    "other-inside.example": ["10.0.0.6"],
+    "mixed.example": ["8.8.8.8", "10.0.0.5"]
+  },
+  "cases": [
+    {
+      "name": "h01 a call that ends well",
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "status": 200,
+            "tries": 1,
+            "arrived": ["GET api.example/orders at 8.8.8.8"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h02 a call that says no limit of time has the one of the library",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 200, "takes_ms": 60000 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "deadline_exceeded", "spent_ms": 30000 }
+        }
+      ]
+    },
+    {
+      "name": "h03 a call that says no limit of size has the one of the library",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 200, "bytes": 20000000 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "expect": { "outcome": "failed", "code": "answer_too_large" }
+        }
+      ]
+    },
+    {
+      "name": "h04 a read that does not end stops at the limit, and failed",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 200, "takes_ms": 60000 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "deadline_exceeded", "spent_ms": 10000 }
+        }
+      ]
+    },
+    {
+      "name": "h05 a write that does not end is unknown, and not a failure",
+      "net": {
+        "answers": { "POST https://api.example/orders": [{ "status": 200, "takes_ms": 60000 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "unknown",
+            "code": "deadline_exceeded",
+            "spent_ms": 10000,
+            "tries": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "h06 the limit is of the whole call, with its redirects",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "status": 302, "location": "/next", "takes_ms": 6000 }
+          ],
+          "GET https://api.example/next": [{ "status": 200, "takes_ms": 6000 }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "deadline_exceeded", "spent_ms": 10000 }
+        }
+      ]
+    },
+    {
+      "name": "h07 the limit is of the whole call, with its repeats",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "status": 503, "takes_ms": 6000 },
+            { "status": 200, "takes_ms": 6000 }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "failed",
+            "code": "deadline_exceeded",
+            "spent_ms": 10000,
+            "tries": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "h08 an answer that is too large is not used",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 200, "bytes": 1001 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "answer_too_large" }
+        }
+      ]
+    },
+    {
+      "name": "h10 a name that leads inside is refused",
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://inside.example/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "destination_refused", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h11 one address inside is enough to refuse the name",
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://mixed.example/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "destination_refused", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h12 the address that was checked is the one that is used",
+      "net": { "names": { "flip.example": [["8.8.8.8"], ["127.0.0.1"]] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://flip.example/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "done", "code": null, "arrived": ["GET flip.example/ at 8.8.8.8"] }
+        }
+      ]
+    },
+    {
+      "name": "h13 a redirect that leads inside is refused",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "status": 302, "location": "https://inside.example/" }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "refused",
+            "code": "destination_refused",
+            "arrived": ["GET api.example/orders at 8.8.8.8"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h14 a number that hides an address is refused",
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://2130706433/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "destination_refused", "arrived": [] }
+        },
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://0x7f.1/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "destination_refused", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h15 a service inside that the code names is reached",
+      "trusts": ["inside.example"],
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://inside.example/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "arrived": ["GET inside.example/ at 10.0.0.5"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h16 trusting one name does not open the others",
+      "trusts": ["inside.example"],
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://other-inside.example/",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "destination_refused", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h17 only https leaves",
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "http://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "refused", "code": "insecure_destination", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h18 a redirect to http is refused",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "status": 301, "location": "http://api.example/orders" }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "refused",
+            "code": "insecure_destination",
+            "arrived": ["GET api.example/orders at 8.8.8.8"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h19 the credential does not follow to another address",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "status": 302, "location": "https://files.example/1" }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "credential": "s3cr3t",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "credential_seen_by": ["api.example"],
+            "arrived": ["GET api.example/orders at 8.8.8.8", "GET files.example/1 at 8.8.4.4"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h20 the credential goes on inside the same address",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [{ "status": 302, "location": "/v2/orders" }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "credential": "s3cr3t",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "credential_seen_by": ["api.example", "api.example"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h21 redirects have an end",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 302, "location": "/orders" }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "failed",
+            "code": "too_many_redirects",
+            "arrived": [
+              "GET api.example/orders at 8.8.8.8",
+              "GET api.example/orders at 8.8.8.8",
+              "GET api.example/orders at 8.8.8.8",
+              "GET api.example/orders at 8.8.8.8",
+              "GET api.example/orders at 8.8.8.8",
+              "GET api.example/orders at 8.8.8.8"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h25 a write with no answer is unknown, and is not repeated",
+      "net": {
+        "answers": {
+          "POST https://api.example/orders": [{ "fails": "after_sent" }, { "status": 200 }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "unknown",
+            "code": "answer_lost",
+            "tries": 1,
+            "arrived": ["POST api.example/orders at 8.8.8.8"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h26 a write with no answer is repeated with its key",
+      "net": {
+        "answers": {
+          "POST https://api.example/orders": [{ "fails": "after_sent" }, { "status": 200 }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "key": "order-1",
+          "expect": { "outcome": "done", "code": null, "tries": 2 }
+        }
+      ]
+    },
+    {
+      "name": "h27 a write that did not leave is repeated with its key",
+      "net": {
+        "answers": {
+          "POST https://api.example/orders": [{ "fails": "before_sent" }, { "status": 200 }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "key": "order-1",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "tries": 2,
+            "arrived": ["POST api.example/orders at 8.8.8.8"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h28 a write that never left failed, and is not unknown",
+      "net": { "answers": { "POST https://api.example/orders": [{ "fails": "before_sent" }] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "connection_failed", "arrived": [] }
+        }
+      ]
+    },
+    {
+      "name": "h29 a read is repeated",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [
+            { "fails": "after_sent" },
+            { "status": 502 },
+            { "status": 200 }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "done", "code": null, "tries": 3, "spent_ms": 3000 }
+        }
+      ]
+    },
+    {
+      "name": "h30 three tries, and it ends",
+      "net": { "answers": { "GET https://api.example/orders": [{ "status": 503 }] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "system_unavailable", "tries": 3 }
+        }
+      ]
+    },
+    {
+      "name": "h31 the time that the other system asks for is obeyed",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [{ "status": 503, "retry_after": 7 }, { "status": 200 }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "done", "code": null, "tries": 2, "spent_ms": 7000 }
+        }
+      ]
+    },
+    {
+      "name": "h32 a wait that does not fit ends the call, and says when to come back",
+      "net": {
+        "answers": { "GET https://api.example/orders": [{ "status": 429, "retry_after": 60 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "rejected",
+            "code": "rate_limited",
+            "tries": 1,
+            "retry_after": 60,
+            "spent_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "h33 too many requests is a no, also for a write, and not an unknown end",
+      "net": { "answers": { "POST https://api.example/orders": [{ "status": 429 }] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "rejected", "code": "rate_limited", "status": 429 }
+        }
+      ]
+    },
+    {
+      "name": "h34 a server error on a write is unknown",
+      "net": {
+        "answers": { "POST https://api.example/orders": [{ "status": 500 }, { "status": 200 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "unknown",
+            "code": "system_unavailable",
+            "status": 500,
+            "tries": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "h35 a no of the other system is an answer, and is not repeated",
+      "net": {
+        "answers": { "POST https://api.example/orders": [{ "status": 422 }, { "status": 200 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "key": "order-1",
+          "expect": { "outcome": "rejected", "code": "system_rejected", "status": 422, "tries": 1 }
+        }
+      ]
+    },
+    {
+      "name": "h36 the call says which status it accepts",
+      "net": { "answers": { "GET https://api.example/orders": [{ "status": 404 }] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "rejected", "code": "system_rejected", "status": 404 }
+        },
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "accepts": [200, 404],
+          "expect": { "outcome": "done", "code": null, "status": 404 }
+        }
+      ]
+    },
+    {
+      "name": "h37 a good status with an answer that is not the expected one",
+      "net": {
+        "answers": {
+          "GET https://api.example/orders": [{ "status": 200, "shape": "other" }],
+          "POST https://api.example/orders": [{ "status": 200, "shape": "other" }]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "failed", "code": "answer_not_understood" }
+        },
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": { "outcome": "unknown", "code": "answer_not_understood" }
+        }
+      ]
+    },
+    {
+      "name": "h39 the transport sends the write again by itself, with the same key, and it happens once",
+      "net": {
+        "answers": { "POST https://api.example/orders": [{ "status": 200, "arrives": 2 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "once": true,
+          "key": "order-1",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "tries": 1,
+            "arrived": ["POST api.example/orders at 8.8.8.8", "POST api.example/orders at 8.8.8.8"],
+            "happened": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "h40 inside a job, it is one try, because the queue repeats",
+      "net": { "answers": { "GET https://api.example/orders": [{ "status": 503 }] } },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.list",
+          "method": "GET",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "repeated_by": "queue",
+          "expect": { "outcome": "failed", "code": "system_unavailable", "tries": 1 }
+        }
+      ]
+    },
+    {
+      "name": "h41 a write goes on by a redirect inside the same service",
+      "net": {
+        "answers": {
+          "POST https://api.example/orders": [
+            { "status": 307, "location": "/v2/orders" },
+            { "status": 308, "location": "https://api.example/v2/orders" }
+          ]
+        }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "credential": "s3cr3t",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "status": 200,
+            "credential_seen_by": ["api.example", "api.example"],
+            "arrived": [
+              "POST api.example/orders at 8.8.8.8",
+              "POST api.example/v2/orders at 8.8.8.8"
+            ]
+          }
+        },
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "credential": "s3cr3t",
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "status": 200,
+            "credential_seen_by": ["api.example", "api.example"],
+            "arrived": [
+              "POST api.example/orders at 8.8.8.8",
+              "POST api.example/v2/orders at 8.8.8.8"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "h43 the transport sends a write with no key again by itself, and it happens twice",
+      "net": {
+        "answers": { "POST https://api.example/orders": [{ "status": 200, "arrives": 2 }] }
+      },
+      "steps": [
+        {
+          "op": "call",
+          "system": "shop",
+          "operation": "orders.create",
+          "method": "POST",
+          "to": "https://api.example/orders",
+          "limit_ms": 10000,
+          "max_bytes": 1000,
+          "expect": {
+            "outcome": "done",
+            "code": null,
+            "tries": 1,
+            "arrived": ["POST api.example/orders at 8.8.8.8", "POST api.example/orders at 8.8.8.8"],
+            "happened": 2
+          }
+        }
+      ]
+    }
+  ]
+}

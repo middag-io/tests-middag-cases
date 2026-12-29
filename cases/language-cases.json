@@ -1,0 +1,212 @@
+{
+  "format": 1,
+  "about": "The texts of a product in more than one language. '{name}' is where a value enters. A text with 'one' and 'other' has two forms, chosen by the value 'n'. 'told' has what was missing, once each. 'compare' looks at one language against the 'reference'.",
+  "reference": "en",
+  "texts": {
+    "en": {
+      "save": "Save",
+      "undo": "Undo",
+      "sent": "{who} sent {n} files",
+      "files": { "one": "{n} file", "other": "{n} files" },
+      "hello": "Hello, {who}",
+      "file_too_big": "The file is too big",
+      "bad": "Until {day}"
+    },
+    "pt-BR": {
+      "save": "Salvar",
+      "sent": "{n} arquivos de {who}",
+      "files": { "one": "{n} arquivo", "other": "{n} arquivos" },
+      "hello": "Olá, {who}",
+      "file_too_big": "O arquivo é grande demais",
+      "bad": "Até {dia}",
+      "old": "Antigo"
+    }
+  },
+  "cases": [
+    {
+      "name": "l01 the text comes in the language asked",
+      "steps": [
+        { "op": "text", "key": "save", "language": "en", "expect": { "text": "Save" } },
+        { "op": "text", "key": "save", "language": "pt-BR", "expect": { "text": "Salvar" } }
+      ]
+    },
+    {
+      "name": "l03 a key that is missing in every language appears, and somebody is told once",
+      "steps": [
+        {
+          "op": "text",
+          "key": "svae",
+          "language": "en",
+          "expect": { "text": "svae", "told": ["en svae"] }
+        },
+        {
+          "op": "text",
+          "key": "svae",
+          "language": "en",
+          "expect": { "text": "svae", "told": ["en svae"] }
+        }
+      ]
+    },
+    {
+      "name": "l04 the value enters by its name, in any place of the sentence",
+      "steps": [
+        {
+          "op": "text",
+          "key": "sent",
+          "language": "en",
+          "values": { "who": "Ana", "n": 3 },
+          "expect": { "text": "Ana sent 3 files" }
+        },
+        {
+          "op": "text",
+          "key": "sent",
+          "language": "pt-BR",
+          "values": { "who": "Ana", "n": 3 },
+          "expect": { "text": "3 arquivos de Ana" }
+        }
+      ]
+    },
+    {
+      "name": "l05 a value that is missing leaves its name in the place, and one that the text does not name changes nothing",
+      "steps": [
+        {
+          "op": "text",
+          "key": "sent",
+          "language": "en",
+          "values": { "n": 3 },
+          "expect": { "text": "{who} sent 3 files" }
+        },
+        {
+          "op": "text",
+          "key": "sent",
+          "language": "en",
+          "values": { "n": 3, "day": "Monday", "who": "Ana" },
+          "expect": { "text": "Ana sent 3 files" }
+        }
+      ]
+    },
+    {
+      "name": "l06 one, many and none follow the language",
+      "steps": [
+        {
+          "op": "text",
+          "key": "files",
+          "language": "en",
+          "values": { "n": 0 },
+          "expect": { "text": "0 files" }
+        },
+        {
+          "op": "text",
+          "key": "files",
+          "language": "en",
+          "values": { "n": 1 },
+          "expect": { "text": "1 file" }
+        },
+        {
+          "op": "text",
+          "key": "files",
+          "language": "en",
+          "values": { "n": 2 },
+          "expect": { "text": "2 files" }
+        },
+        {
+          "op": "text",
+          "key": "files",
+          "language": "pt-BR",
+          "values": { "n": 0 },
+          "expect": { "text": "0 arquivo" }
+        },
+        {
+          "op": "text",
+          "key": "files",
+          "language": "pt-BR",
+          "values": { "n": 1 },
+          "expect": { "text": "1 arquivo" }
+        },
+        {
+          "op": "text",
+          "key": "files",
+          "language": "pt-BR",
+          "values": { "n": 2 },
+          "expect": { "text": "2 arquivos" }
+        }
+      ]
+    },
+    {
+      "name": "l07 what a person wrote stays a text",
+      "steps": [
+        {
+          "op": "text",
+          "key": "hello",
+          "language": "en",
+          "values": { "who": "{n}", "n": 3 },
+          "expect": { "text": "Hello, {n}" }
+        }
+      ]
+    },
+    {
+      "name": "l13 the day is of the place, and not of the language",
+      "steps": [
+        {
+          "op": "day",
+          "at": "2026-12-24T01:30:00Z",
+          "zone": "America/Sao_Paulo",
+          "expect": { "day": "2026-12-23" }
+        },
+        {
+          "op": "day",
+          "at": "2026-12-24T01:30:00Z",
+          "zone": "Europe/Lisbon",
+          "expect": { "day": "2026-12-24" }
+        }
+      ]
+    },
+    {
+      "name": "l15 the test finds what is missing and what is left over",
+      "steps": [
+        {
+          "op": "compare",
+          "language": "pt-BR",
+          "expect": { "missing": ["undo"], "extra": ["old"], "values": ["bad"] }
+        }
+      ]
+    },
+    {
+      "name": "l20 a typed hour is of the zone of the host, until the application chooses another",
+      "steps": [
+        {
+          "op": "typed",
+          "text": "2026-12-11T10:00",
+          "host": "America/Sao_Paulo",
+          "expect": { "at": "2026-12-11T13:00:00Z" }
+        },
+        {
+          "op": "typed",
+          "text": "2026-12-11T10:00",
+          "host": "America/Sao_Paulo",
+          "chosen": "Europe/Lisbon",
+          "expect": { "at": "2026-12-11T10:00:00Z" }
+        },
+        {
+          "op": "typed",
+          "text": "2026-07-11T10:00",
+          "host": "America/Sao_Paulo",
+          "chosen": "Europe/Lisbon",
+          "expect": { "at": "2026-07-11T09:00:00Z" }
+        }
+      ]
+    },
+    {
+      "name": "l21 with no host, a typed hour is read in UTC, until the application chooses a zone",
+      "steps": [
+        { "op": "typed", "text": "2026-12-11T10:00", "expect": { "at": "2026-12-11T10:00:00Z" } },
+        {
+          "op": "typed",
+          "text": "2026-12-11T10:00",
+          "chosen": "America/Sao_Paulo",
+          "expect": { "at": "2026-12-11T13:00:00Z" }
+        }
+      ]
+    }
+  ]
+}

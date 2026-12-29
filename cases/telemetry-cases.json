@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "about": "What an application says about itself. The clock starts at 0, in seconds. 'debug_on' turns the details of one part on for a time, and 'debug_longest' is the longest one. 'signal' is anything that it sends.",
+  "version": "1.4.0",
+  "environment": "production",
+  "debug_longest": 3600,
+  "cases": [
+    {
+      "name": "t02 debug is on for one part, and goes off by itself",
+      "steps": [
+        { "op": "debug_line", "part": "orders", "expect": { "written": false } },
+        { "op": "debug_on", "part": "orders", "seconds": 1800, "expect": { "until": 1800 } },
+        { "op": "debug_line", "part": "orders", "expect": { "written": true } },
+        { "op": "debug_line", "part": "files", "expect": { "written": false } },
+        { "op": "wait", "seconds": 1801, "expect": {} },
+        { "op": "debug_line", "part": "orders", "expect": { "written": false } }
+      ]
+    },
+    {
+      "name": "t03 debug has an end, and not a long one",
+      "steps": [
+        { "op": "debug_on", "part": "orders", "expect": { "error": "end_required" } },
+        {
+          "op": "debug_on",
+          "part": "orders",
+          "seconds": 86400,
+          "expect": { "error": "too_long", "largest": 3600 }
+        }
+      ]
+    },
+    {
+      "name": "t04 every signal says the version and the environment",
+      "steps": [
+        {
+          "op": "signal",
+          "kind": "line",
+          "expect": { "version": "1.4.0", "environment": "production" }
+        },
+        {
+          "op": "signal",
+          "kind": "number",
+          "expect": { "version": "1.4.0", "environment": "production" }
+        },
+        {
+          "op": "signal",
+          "kind": "step",
+          "expect": { "version": "1.4.0", "environment": "production" }
+        }
+      ]
+    },
+    {
+      "name": "t05 a new version leaves one mark, whatever the number of copies",
+      "steps": [
+        { "op": "start", "version": "1.5.0", "expect": { "marked": true } },
+        { "op": "start", "version": "1.5.0", "expect": { "marked": false } },
+        { "op": "signal", "kind": "line", "expect": { "version": "1.5.0" } },
+        { "op": "start", "version": "1.4.0", "expect": { "marked": true } }
+      ]
+    }
+  ]
+}

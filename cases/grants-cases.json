@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "about": "What each role allows. Every case starts from 'world'. 'at' is the time in seconds. A role with no unit holds in the whole customer, and one with a unit holds there and below it. 'until' is when a role that was given ends.",
+  "world": {
+    "permissions": ["people.manage", "doc.read", "doc.write"],
+    "roles": {
+      "administrator": { "permissions": ["people.manage"], "gives": ["author"] },
+      "author": { "permissions": ["doc.read", "doc.write"] }
+    },
+    "units": { "cus_a": { "top": null, "south": "top", "west": "top", "south_1": "south" } },
+    "given": [
+      { "person": "boss", "customer": "cus_a", "role": "administrator" },
+      { "person": "writer", "customer": "cus_a", "role": "author", "unit": "west" }
+    ],
+    "things": {
+      "d1": { "customer": "cus_a", "owner": "writer", "state": "open" },
+      "d3": { "customer": "cus_a", "owner": "writer", "state": "published" },
+      "d5": { "customer": "cus_a", "owner": "reader", "unit": "south_1", "state": "open" }
+    }
+  },
+  "cases": [
+    {
+      "name": "g17 the same condition holds in the list and in the action",
+      "steps": [
+        {
+          "op": "open",
+          "at": 0,
+          "person": "writer",
+          "thing": "d1",
+          "action": "doc.write",
+          "customer": "cus_a",
+          "expect": { "status": 200 }
+        },
+        {
+          "op": "open",
+          "at": 0,
+          "person": "writer",
+          "thing": "d3",
+          "action": "doc.write",
+          "customer": "cus_a",
+          "expect": { "status": 409 }
+        },
+        {
+          "op": "open",
+          "at": 0,
+          "person": "writer",
+          "thing": "d3",
+          "customer": "cus_a",
+          "expect": { "status": 200 }
+        },
+        {
+          "op": "list",
+          "at": 0,
+          "person": "writer",
+          "only_editable": true,
+          "customer": "cus_a",
+          "expect": { "ids": ["d1"], "count": 1 }
+        }
+      ]
+    },
+    {
+      "name": "g23 access with a last day ends by itself",
+      "steps": [
+        {
+          "op": "give",
+          "at": 0,
+          "by": "boss",
+          "to": "friend",
+          "role": "author",
+          "until": 1000,
+          "customer": "cus_a",
+          "expect": { "done": true }
+        },
+        {
+          "op": "may",
+          "at": 999,
+          "person": "friend",
+          "permission": "doc.write",
+          "customer": "cus_a",
+          "expect": { "may": true }
+        },
+        {
+          "op": "may",
+          "at": 1000,
+          "person": "friend",
+          "permission": "doc.write",
+          "customer": "cus_a",
+          "expect": { "may": false }
+        }
+      ]
+    }
+  ]
+}

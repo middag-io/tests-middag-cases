@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "about": "The wait before the next try of a work that failed. 'failures' is how many times it failed, 'draw' is the random part, from 0 to 100, and 'asked' is what the other system asked for. 'waits_s' has the wait of each failure, and the last one repeats.",
+  "waits_s": [30, 120, 600],
+  "random_part": 0.2,
+  "cases": [
+    {
+      "name": "w09 each wait is longer, with a random part",
+      "steps": [
+        { "op": "wait_before", "failures": 1, "draw": 0, "expect": { "seconds": 30 } },
+        { "op": "wait_before", "failures": 1, "draw": 100, "expect": { "seconds": 36 } },
+        { "op": "wait_before", "failures": 2, "draw": 50, "expect": { "seconds": 132 } },
+        { "op": "wait_before", "failures": 3, "draw": 0, "expect": { "seconds": 600 } },
+        { "op": "wait_before", "failures": 9, "draw": 0, "expect": { "seconds": 600 } }
+      ]
+    },
+    {
+      "name": "w10 a longer time that the other system asks for is the time",
+      "steps": [
+        {
+          "op": "wait_before",
+          "failures": 1,
+          "draw": 0,
+          "asked": 900,
+          "expect": { "seconds": 900 }
+        },
+        { "op": "wait_before", "failures": 1, "draw": 0, "asked": 5, "expect": { "seconds": 30 } }
+      ]
+    }
+  ]
+}

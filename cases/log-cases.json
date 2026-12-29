@@ -1,0 +1,374 @@
+{
+  "format": 1,
+  "about": "Each step writes one line. 'error' is an error to log, 'also' has more names to hide, and 'text' is what another library wrote. 'odd' is a value that JSON cannot carry. 'broke' says if the code that wrote it received an error. 'marks' are the words that take the place of a value: whoever uses others says which, and the cases read them.",
+  "marks": { "hidden": "[redacted]", "unreadable": "[unreadable]" },
+  "names": [
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "pwd",
+    "apikey",
+    "privatekey",
+    "credential",
+    "authorization",
+    "cookie",
+    "sessionid",
+    "signature",
+    "cardnumber",
+    "cvv",
+    "cvc",
+    "email",
+    "phone"
+  ],
+  "version": "1.4.0",
+  "environment": "staging",
+  "cases": [
+    {
+      "name": "l01 a line has the level, the event and the id of the request",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "orderId": "o-9" },
+          "request": "r-1",
+          "expect": {
+            "written": true,
+            "level": "info",
+            "event": "order_created",
+            "requestId": "r-1",
+            "fields": { "orderId": "o-9" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "l02 two requests at the same time do not mix",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {},
+          "request": "r-1",
+          "expect": { "requestId": "r-1" }
+        },
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {},
+          "request": "r-2",
+          "expect": { "requestId": "r-2" }
+        },
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {},
+          "expect": { "requestId": null }
+        }
+      ]
+    },
+    {
+      "name": "l03 a field does not take the place of the level, the event or the id",
+      "steps": [
+        {
+          "op": "write",
+          "level": "warn",
+          "event": "order_created",
+          "fields": { "level": "info", "event": "other", "requestId": "r-9" },
+          "request": "r-1",
+          "expect": { "level": "warn", "event": "order_created", "requestId": "r-1" }
+        }
+      ]
+    },
+    {
+      "name": "l04 hidden by name, however it is written",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "apiKey": "a1", "api_key": "a2", "API-KEY": "a3", "userPassword": "p" },
+          "expect": {
+            "fields": {
+              "apiKey": "[redacted]",
+              "api_key": "[redacted]",
+              "API-KEY": "[redacted]",
+              "userPassword": "[redacted]"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "l05 every name of the list",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {
+            "token": "x1",
+            "client_secret": "x1",
+            "passwd": "x1",
+            "pwd": "x1",
+            "privateKey": "x1",
+            "credential": "x1",
+            "authorization": "x1",
+            "cookie": "x1",
+            "sessionId": "x1",
+            "signature": "x1",
+            "card_number": "x1",
+            "cvv": "x1",
+            "cvc": "x1"
+          },
+          "expect": {
+            "fields": {
+              "token": "[redacted]",
+              "client_secret": "[redacted]",
+              "passwd": "[redacted]",
+              "pwd": "[redacted]",
+              "privateKey": "[redacted]",
+              "credential": "[redacted]",
+              "authorization": "[redacted]",
+              "cookie": "[redacted]",
+              "sessionId": "[redacted]",
+              "signature": "[redacted]",
+              "card_number": "[redacted]",
+              "cvv": "[redacted]",
+              "cvc": "[redacted]"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "l06 at any depth, and inside a list",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "a": { "b": [{ "token": "x" }, { "n": 1 }] } },
+          "expect": { "fields": { "a": { "b": [{ "token": "[redacted]" }, { "n": 1 }] } } }
+        }
+      ]
+    },
+    {
+      "name": "l07 a whole object under a hidden name",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "credentials": { "user": "ana", "n": 2 } },
+          "expect": { "fields": { "credentials": "[redacted]" } }
+        }
+      ]
+    },
+    {
+      "name": "l08 personal data by name",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "email": "ana@school.example", "phone": "1", "cpf": "2", "personId": "p-7" },
+          "expect": {
+            "fields": {
+              "email": "[redacted]",
+              "phone": "[redacted]",
+              "cpf": "[redacted]",
+              "personId": "p-7"
+            }
+          },
+          "also": ["cpf"]
+        }
+      ]
+    },
+    {
+      "name": "l09 the product adds a name, and the list stays",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "badge": "77", "token": "x" },
+          "also": ["badge"],
+          "expect": { "fields": { "badge": "[redacted]", "token": "[redacted]" } }
+        }
+      ]
+    },
+    {
+      "name": "l10 a harmless name with a hidden word is hidden too",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "tokenCount": 3 },
+          "expect": { "fields": { "tokenCount": "[redacted]" } }
+        }
+      ]
+    },
+    {
+      "name": "l11 what follows Bearer",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "sent Bearer abc.def-123 to them" },
+          "expect": { "fields": { "note": "sent Bearer [redacted] to them" } }
+        }
+      ]
+    },
+    {
+      "name": "l12 a signed token",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "got eyJhbGciOiJI.eyJzdWIiOiIx.c2ln here" },
+          "expect": { "fields": { "note": "got [redacted] here" } }
+        }
+      ]
+    },
+    {
+      "name": "l15 a password inside an address",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "mysql://root:hunter2@db.example/app" },
+          "expect": { "fields": { "note": "mysql://[redacted]@db.example/app" } }
+        }
+      ]
+    },
+    {
+      "name": "l16 a name and its value written in a text",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "failed: password=hunter2, retry" },
+          "expect": { "fields": { "note": "failed: password=[redacted], retry" } }
+        },
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "{\"api_key\":\"k-1\",\"n\":2}" },
+          "expect": { "fields": { "note": "{\"api_key\":\"[redacted]\",\"n\":2}" } }
+        }
+      ]
+    },
+    {
+      "name": "l17 what is harmless stays readable",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {
+            "note": "order 20261223-0042 of 2026-12-23T10:00:00Z in version 2.0.0-rc.36, total 123.45"
+          },
+          "expect": {
+            "fields": {
+              "note": "order 20261223-0042 of 2026-12-23T10:00:00Z in version 2.0.0-rc.36, total 123.45"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "l23 a value that breaks when it is read",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {},
+          "odd": "breaks",
+          "expect": { "written": true, "broke": false, "fields": { "odd": "[unreadable]" } }
+        }
+      ]
+    },
+    {
+      "name": "l24 the place where the log goes is broken, and the request goes on",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": {},
+          "output": "broken",
+          "expect": { "written": false, "broke": false }
+        }
+      ]
+    },
+    {
+      "name": "l28 the base knows no country: the shape of a document comes from configuration",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "code 123.456.789-09 and 987.654.321-00" },
+          "expect": { "fields": { "note": "code 123.456.789-09 and 987.654.321-00" } }
+        },
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "code 123.456.789-09 and 987.654.321-00" },
+          "shapes": ["\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b"],
+          "expect": { "fields": { "note": "code [redacted] and [redacted]" } }
+        }
+      ]
+    },
+    {
+      "name": "l29 every line has the same trace, and a field does not replace it",
+      "steps": [
+        {
+          "op": "write",
+          "level": "error",
+          "event": "payment_failed",
+          "request": "req-7",
+          "fields": {
+            "version": "9",
+            "environment": "production",
+            "requestId": "x",
+            "orderId": "o1"
+          },
+          "expect": {
+            "event": "payment_failed",
+            "requestId": "req-7",
+            "version": "1.4.0",
+            "environment": "staging",
+            "fields": { "orderId": "o1" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "l30 the field that a module declares as a national document is hidden, by its name and by its shape",
+      "steps": [
+        {
+          "op": "write",
+          "level": "info",
+          "event": "order_created",
+          "fields": { "note": "code 123.456.789-09 and 987.654.321-00", "nif": "12345" },
+          "expect": { "fields": { "note": "code [redacted] and [redacted]", "nif": "[redacted]" } },
+          "declared": [{ "name": "nif", "shape": "\\b\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}\\b" }]
+        }
+      ]
+    }
+  ]
+}

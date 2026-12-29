@@ -1,0 +1,978 @@
+{
+  "format": 1,
+  "about": "A copy of a value, kept for a time in front of its source. Every case starts with both empty. An area belongs to each customer, unless its 'scope' is 'shared', and keeps texts, unless its 'shape' is 'list'. 'from' says where the value came from: the source or the copy. 'by' is the transaction of a step, and a read without it belongs to another request.",
+  "pause_seconds": 30,
+  "areas": {
+    "course": { "scope": "customer", "seconds": 300, "absent_seconds": 30 },
+    "title": { "scope": "customer", "seconds": 300, "vary": true },
+    "currency": { "scope": "shared", "seconds": 300 },
+    "list": { "scope": "customer", "seconds": 300, "shape": "list", "of": "course" }
+  },
+  "cases": [
+    {
+      "name": "k01 the second reading comes from the cache",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k02 the cache is emptied, and everything still works",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        { "op": "clear", "expect": { "cleared": true } },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k03 clearing takes only what is ours",
+      "steps": [
+        { "op": "neighbour", "put": true, "expect": { "present": true } },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": null, "from": "source" }
+        },
+        { "op": "clear", "expect": { "cleared": true } },
+        { "op": "neighbour", "expect": { "present": true } }
+      ]
+    },
+    {
+      "name": "k04 after the period, the source is read again",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "behind_our_back",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Art",
+          "expect": {}
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        },
+        { "op": "wait", "seconds": 301, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Art", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k06 a secret is refused",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": { "secret": "s3cr3t" },
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": { "secret": "s3cr3t" }, "from": "source", "kept": false }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "from": "source", "kept": false }
+        }
+      ]
+    },
+    {
+      "name": "k07 an area with no period does not exist",
+      "steps": [
+        {
+          "op": "declare",
+          "area": "x",
+          "scope": "customer",
+          "expect": { "error": "period_required" }
+        }
+      ]
+    },
+    {
+      "name": "k08 an area that does not say who shares it does not exist",
+      "steps": [
+        { "op": "declare", "area": "x", "seconds": 60, "expect": { "error": "scope_required" } }
+      ]
+    },
+    {
+      "name": "k09 one customer never reads the entry of another",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Of A",
+          "expect": { "written": true }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "b",
+          "value": "Of B",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Of A", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "b",
+          "expect": { "value": "Of B", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Of A", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k10 forgetting the customer is an error, and not a shared entry",
+      "steps": [
+        { "op": "read", "area": "course", "id": "c1", "expect": { "error": "customer_required" } }
+      ]
+    },
+    {
+      "name": "k11 what everybody shares is said on purpose",
+      "steps": [
+        {
+          "op": "write",
+          "area": "currency",
+          "id": "BRL",
+          "value": "Real",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "currency",
+          "id": "BRL",
+          "expect": { "value": "Real", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "currency",
+          "id": "BRL",
+          "expect": { "value": "Real", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k12 the answer depends on the language, and the key says it",
+      "steps": [
+        {
+          "op": "write",
+          "area": "title",
+          "id": "c1",
+          "customer": "a",
+          "value": { "pt": "História", "en": "History" },
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "title",
+          "id": "c1",
+          "customer": "a",
+          "vary": "pt",
+          "expect": { "value": "História", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "title",
+          "id": "c1",
+          "customer": "a",
+          "vary": "en",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "title",
+          "id": "c1",
+          "customer": "a",
+          "vary": "pt",
+          "expect": { "value": "História", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k13 a value that was undone never enters",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "source" }
+        },
+        { "op": "begin", "by": "one", "expect": {} },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "by": "one",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "by": "one",
+          "expect": { "value": "New", "from": "source" }
+        },
+        { "op": "rollback", "by": "one", "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k14 inside the transaction, the code sees what it wrote",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "source" }
+        },
+        { "op": "begin", "by": "one", "expect": {} },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "by": "one",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "by": "one",
+          "expect": { "value": "New", "from": "source" }
+        },
+        { "op": "commit", "by": "one", "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "New", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k15 the entry leaves after the commit, and not before",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "source" }
+        },
+        { "op": "begin", "by": "one", "expect": {} },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "by": "one",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "cache" }
+        },
+        { "op": "commit", "by": "one", "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "New", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k16 it dies between the commit and the clearing: old until the period, and no more",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "source" }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "dies": "before_clear",
+          "expect": { "died": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "cache" }
+        },
+        { "op": "wait", "seconds": 301, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "New", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k17 a slow reading stores the old value after the clearing: the period ends it",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "slow_read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "as_": "r",
+          "expect": {}
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "expect": { "written": true }
+        },
+        { "op": "arrives", "as_": "r", "expect": { "value": "Old" } },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "cache" }
+        },
+        { "op": "wait", "seconds": 301, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "New", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k20 a new item empties the lists of its group",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "value": ["History"], "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "from": "cache" }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c2",
+          "customer": "a",
+          "value": "Art",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "value": ["Art", "History"], "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k21 the group of one customer does not empty the other",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "b",
+          "value": "Of B",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "from": "source" }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c2",
+          "customer": "b",
+          "value": "More of B",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "value": ["History"], "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k22 the number of the group is lost, and an old list does not come back",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "value": ["History"], "from": "source" }
+        },
+        { "op": "lose_group", "area": "course", "customer": "a", "expect": {} },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c2",
+          "customer": "a",
+          "value": "Art",
+          "expect": { "written": true }
+        },
+        { "op": "lose_group", "area": "course", "customer": "a", "expect": {} },
+        {
+          "op": "read",
+          "area": "list",
+          "id": "all",
+          "customer": "a",
+          "expect": { "value": ["Art", "History"], "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k23 a broken entry counts as absent",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "spoil",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "raw": "{half",
+          "expect": {}
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k24 an entry of another shape counts as absent",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "spoil",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "raw": "{\"value\":[1,2],\"until\":9999999999,\"made\":1,\"version\":null}",
+          "expect": {}
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k25 two versions of the program at the same time do not read each other",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        { "op": "deploy", "format": 2, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        },
+        { "op": "deploy", "format": 1, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k26 the cache is down: slower, and right",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        { "op": "cache_server", "up": false, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Art",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Art", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k27 while it is down, not every reading waits for it",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        { "op": "cache_server", "up": false, "expect": {} },
+        {
+          "op": "many",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "times": 50,
+          "expect": { "answers": 50, "waited_for_cache": 1 }
+        },
+        { "op": "wait", "seconds": 31, "expect": {} },
+        { "op": "cache_server", "up": true, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "cache" }
+        }
+      ]
+    },
+    {
+      "name": "k28 it comes back with an old value from before it went down",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "Old",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "Old", "from": "source" }
+        },
+        { "op": "cache_server", "up": false, "expect": {} },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "New",
+          "expect": { "written": true }
+        },
+        { "op": "wait", "seconds": 31, "expect": {} },
+        { "op": "cache_server", "up": true, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "New", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k29 it is full and refuses to store",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        { "op": "cache_server", "up": true, "full": true, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k30 fifty people ask for the same thing, and the source is read once",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "crowd",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "people": 50,
+          "expect": { "answers": 50, "source_reads": 1 }
+        }
+      ]
+    },
+    {
+      "name": "k32 an error is not kept",
+      "steps": [
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        { "op": "source_server", "up": false, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "error": "source_down" }
+        },
+        { "op": "source_server", "up": true, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k34 what did not exist is created, and appears at once",
+      "steps": [
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": null, "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": null, "from": "cache" }
+        },
+        {
+          "op": "write",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "value": "History",
+          "expect": { "written": true }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "c1",
+          "customer": "a",
+          "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    }
+  ]
+}

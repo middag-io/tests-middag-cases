@@ -1,0 +1,356 @@
+{
+  "format": 1,
+  "about": "The start of an application. 'parts' has the name of each part and what it needs, 'access' is what a setting asks for a route with no mark, and 'prepared' is the version that left a start ready on the disk. 'only_to_develop' has the parts that serve only to develop.",
+  "environments": ["development", "test", "staging", "production"],
+  "cases": [
+    {
+      "name": "a02 a part that is missing stops the start, with the name of who needs it",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [["home", ["mailer"]]],
+          "expect": { "started": false, "errors": ["home needs mailer"] }
+        }
+      ]
+    },
+    {
+      "name": "a03 a circle stops the start, with the way",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["a", ["b"]],
+            ["b", ["a"]]
+          ],
+          "expect": { "started": false, "errors": ["circle a > b > a"] }
+        }
+      ]
+    },
+    {
+      "name": "a04 every error is told at once",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["mailer"]],
+            ["store", ["files"]]
+          ],
+          "expect": { "started": false, "errors": ["home needs mailer", "store needs files"] }
+        }
+      ]
+    },
+    {
+      "name": "a05 the details of an error start hidden, and the environment has no default",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": { "started": true, "details": false }
+        },
+        {
+          "op": "start",
+          "place": "service",
+          "debug": false,
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": { "started": false, "errors": ["environment unknown"] },
+          "access": "closed"
+        }
+      ]
+    },
+    {
+      "name": "a06 an environment that nobody knows is not production by accident",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "prdo",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": { "started": false, "errors": ["environment unknown"] }
+        }
+      ]
+    },
+    {
+      "name": "a07 production does not start with debug on",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": true,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": { "started": false, "errors": ["debug in production"] }
+        },
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "development",
+          "debug": true,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": { "started": true, "details": true }
+        }
+      ]
+    },
+    {
+      "name": "a08 a wrong setting stops the start",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "settings_ok": false,
+          "expect": { "started": false, "errors": ["settings wrong"] }
+        }
+      ]
+    },
+    {
+      "name": "a10 after the start, nothing is changed",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": {}
+        },
+        { "op": "bind", "name": "mailer", "expect": { "error": "already_started" } }
+      ]
+    },
+    {
+      "name": "a11 it is built once",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": {}
+        },
+        { "op": "request", "expect": {} },
+        { "op": "request", "expect": { "built": 1 } }
+      ]
+    },
+    {
+      "name": "a12 what one request keeps does not reach the next",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "expect": {}
+        },
+        { "op": "request", "person": "ana", "expect": { "sees": "ana" } },
+        { "op": "request", "expect": { "sees": null } }
+      ]
+    },
+    {
+      "name": "a13 two applications in the same process do not mix",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "app": "one",
+          "title": "Shop",
+          "expect": {}
+        },
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "app": "two",
+          "title": "School",
+          "expect": {}
+        },
+        { "op": "request", "app": "one", "expect": { "title": "Shop" } },
+        { "op": "request", "app": "two", "expect": { "title": "School" } }
+      ]
+    },
+    {
+      "name": "a18 a start prepared by another version is not used",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "version": "2",
+          "prepared": "1",
+          "expect": { "started": true, "rebuilt": true }
+        },
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "version": "2",
+          "prepared": "2",
+          "expect": { "started": true, "rebuilt": false }
+        }
+      ]
+    },
+    {
+      "name": "a19 what is prepared has no secret",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", ["store"]],
+            ["store", ["database"]],
+            ["database", []]
+          ],
+          "settings": { "api_key": "k-111" },
+          "expect": {}
+        },
+        { "op": "prepared", "look_for": "k-111", "expect": { "has_secret": false } }
+      ]
+    },
+    {
+      "name": "a22 what serves only to develop is left out in production",
+      "steps": [
+        {
+          "op": "start",
+          "environment": "production",
+          "place": "service",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", []],
+            ["query_viewer", []]
+          ],
+          "only_to_develop": ["query_viewer"],
+          "expect": { "started": true, "left_out": ["query_viewer"] }
+        },
+        {
+          "op": "start",
+          "environment": "development",
+          "place": "service",
+          "debug": false,
+          "access": "closed",
+          "parts": [
+            ["home", []],
+            ["query_viewer", []]
+          ],
+          "only_to_develop": ["query_viewer"],
+          "expect": { "started": true, "left_out": [] }
+        }
+      ]
+    },
+    {
+      "name": "a28 a route with no mark is closed with nobody choosing it, and no setting opens it",
+      "steps": [
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "parts": [["home", []]],
+          "expect": { "started": true, "access": "closed" }
+        },
+        {
+          "op": "start",
+          "place": "service",
+          "environment": "production",
+          "debug": false,
+          "access": "open",
+          "parts": [["home", []]],
+          "expect": { "started": false, "errors": ["access is closed by the code"] }
+        }
+      ]
+    }
+  ]
+}

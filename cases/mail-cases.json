@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "about": "One message, given to a mail server. The server is up when the step says nothing, 'silent' is one that did not answer in time, and 'off' is a host that has its mail turned off. 'sent' has the addresses that it took in this call.",
+  "our_domain": "product.example",
+  "sender": "hello@product.example",
+  "files_limit": 1,
+  "cases": [
+    {
+      "name": "m01 the server took it, and that is all we know",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "expect": { "outcome": "accepted", "sent": ["ana@school.example"] }
+        }
+      ]
+    },
+    {
+      "name": "m02 the server is down: it is tried again",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "server": "down",
+          "expect": { "outcome": "failed", "sent": [], "again": true, "refused": [] }
+        },
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "expect": { "outcome": "accepted", "sent": ["ana@school.example"] }
+        }
+      ]
+    },
+    {
+      "name": "m03 it did not answer: nobody knows",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "server": "silent",
+          "expect": {
+            "outcome": "unknown",
+            "again": true,
+            "message_id": "receipt-1",
+            "refused": []
+          }
+        },
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "expect": { "outcome": "accepted", "message_id": "receipt-1" }
+        }
+      ]
+    },
+    {
+      "name": "m09 a line break is refused",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Hi\r\nBcc: x@other.example",
+          "text": "Thank you",
+          "expect": { "error": "line_break", "sent": [] }
+        },
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example\nBcc: x@other.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "expect": { "error": "line_break", "sent": [] }
+        },
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "reply_to": "a@school.example\r\nBcc: x@other.example",
+          "expect": { "error": "line_break", "sent": [] }
+        }
+      ]
+    },
+    {
+      "name": "m11 what the server cannot do is refused before, and nothing goes",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "files": 2,
+          "expect": { "error": "too_many_files", "sent": [] }
+        }
+      ]
+    },
+    {
+      "name": "m12 a message with no plain text is refused",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "html": "<p>Hi</p>",
+          "expect": { "error": "text_required", "sent": [] }
+        }
+      ]
+    },
+    {
+      "name": "m16 the log says which message, and not to whom nor what",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "expect": { "log": "receipt-1 accepted 1" }
+        }
+      ]
+    },
+    {
+      "name": "m17 the host has the mail turned off, and nobody hears \"sent\"",
+      "steps": [
+        {
+          "op": "send",
+          "id": "receipt-1",
+          "to": ["ana@school.example"],
+          "subject": "Your receipt",
+          "text": "Thank you",
+          "server": "off",
+          "expect": {
+            "outcome": "failed",
+            "code": "mail_off",
+            "sent": [],
+            "again": false,
+            "refused": []
+          }
+        }
+      ]
+    }
+  ]
+}

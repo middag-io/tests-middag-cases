@@ -1,0 +1,256 @@
+{
+  "format": 1,
+  "about": "Signed notices. 'sign' makes a signature, and 'receive' is a notice that arrives. 'signed_at' is the time that was signed, and 'says_at' another one written in the header. 'at' is the time in seconds. A 'secret' that is a list gives one signature for each. 'sources' has the secrets that each sender may use.",
+  "receiving": {
+    "window_s": 300,
+    "max_bytes": 1000000,
+    "types": ["invoice"],
+    "secrets": {
+      "new": "bmV3LXNlY3JldC1uZXctc2VjcmV0",
+      "old": "b2xkLXNlY3JldC1vbGQtc2VjcmV0",
+      "wrong": "d3Jvbmctc2VjcmV0LXdyb25nLXNl"
+    },
+    "sources": { "pay": ["new", "old"], "unset": [] }
+  },
+  "cases": [
+    {
+      "name": "n06 the signature is the one of Standard Webhooks",
+      "steps": [
+        {
+          "at": 0,
+          "op": "sign",
+          "id": "msg_p5jXN8AQM9LWM0D4loKWxJek",
+          "signed_at": 1614265330,
+          "body": "{\"test\": 2432232314}",
+          "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+          "expect": { "signature": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=" }
+        }
+      ]
+    },
+    {
+      "name": "r02 a body that was changed on the way",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 0,
+          "tampered": true,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r03 another secret, or none",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "wrong",
+          "signed_at": 0,
+          "expect": { "status": 401, "effect": "none" }
+        },
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": null,
+          "signed_at": 0,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r04 a sender that nobody knows",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "other",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 0,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r05 a sender with no secret configured is closed",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "unset",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "",
+          "signed_at": 0,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r07 a signature of five minutes ago holds, and an older one does not",
+      "steps": [
+        {
+          "at": 1000,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 700,
+          "expect": { "status": 200 }
+        },
+        {
+          "at": 1000,
+          "op": "receive",
+          "source": "pay",
+          "id": "n2",
+          "type": "invoice",
+          "version": 2,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 699,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r08 a clock that is ahead, up to five minutes",
+      "steps": [
+        {
+          "at": 1000,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 1300,
+          "expect": { "status": 200 }
+        },
+        {
+          "at": 1000,
+          "op": "receive",
+          "source": "pay",
+          "id": "n2",
+          "type": "invoice",
+          "version": 2,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 1301,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r09 the time is inside the signature",
+      "steps": [
+        {
+          "at": 1000,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 100,
+          "says_at": 1000,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r17 too large is refused before anything else",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "wrong",
+          "signed_at": 0,
+          "bytes": 2000000,
+          "expect": { "status": 413, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r18 what is wrong in the body is said only to who signed",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "new",
+          "signed_at": 0,
+          "malformed": true,
+          "expect": { "status": 400, "effect": "none" }
+        },
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "n1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "wrong",
+          "signed_at": 0,
+          "malformed": true,
+          "expect": { "status": 401, "effect": "none" }
+        }
+      ]
+    },
+    {
+      "name": "r19 who sends too much is stopped before anything else",
+      "steps": [
+        {
+          "at": 0,
+          "op": "receive",
+          "source": "pay",
+          "id": "e1",
+          "type": "invoice",
+          "version": 1,
+          "value": "paid",
+          "secret": "wrong",
+          "signed_at": 0,
+          "bytes": 2000000,
+          "over_limit": true,
+          "expect": { "status": 429, "effect": "none" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "about": "A page that was built before the server changed. 'built' is the version of the page and 'server' the one that answers. 'doing' is what the person was in the middle of, and 'typed' is what they had written.",
+  "cases": [
+    {
+      "name": "k08 an old page asks for another one and is changed, once",
+      "steps": [
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "open_page",
+          "expect": { "does": "reload" }
+        },
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "missing_file",
+          "expect": { "does": "reload" }
+        },
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "missing_file",
+          "reloaded_for": "b",
+          "expect": { "does": "tell" }
+        },
+        {
+          "op": "screen",
+          "built": "b",
+          "server": "b",
+          "doing": "open_page",
+          "expect": { "does": "go_on" }
+        }
+      ]
+    },
+    {
+      "name": "k09 who is typing does not lose what they typed",
+      "steps": [
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "open_page",
+          "typed": true,
+          "expect": { "does": "tell", "kept": true }
+        },
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "save",
+          "typed": true,
+          "accepted": true,
+          "expect": { "does": "go_on", "kept": true }
+        },
+        {
+          "op": "screen",
+          "built": "a",
+          "server": "b",
+          "doing": "save",
+          "typed": true,
+          "accepted": false,
+          "expect": { "does": "tell", "kept": true }
+        }
+      ]
+    }
+  ]
+}
