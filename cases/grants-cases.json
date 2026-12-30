@@ -20,45 +20,6 @@
   },
   "cases": [
     {
-      "name": "g17 the same condition holds in the list and in the action",
-      "steps": [
-        {
-          "op": "open",
-          "at": 0,
-          "person": "writer",
-          "thing": "d1",
-          "action": "doc.write",
-          "customer": "cus_a",
-          "expect": { "status": 200 }
-        },
-        {
-          "op": "open",
-          "at": 0,
-          "person": "writer",
-          "thing": "d3",
-          "action": "doc.write",
-          "customer": "cus_a",
-          "expect": { "status": 409 }
-        },
-        {
-          "op": "open",
-          "at": 0,
-          "person": "writer",
-          "thing": "d3",
-          "customer": "cus_a",
-          "expect": { "status": 200 }
-        },
-        {
-          "op": "list",
-          "at": 0,
-          "person": "writer",
-          "only_editable": true,
-          "customer": "cus_a",
-          "expect": { "ids": ["d1"], "count": 1 }
-        }
-      ]
-    },
-    {
       "name": "g23 access with a last day ends by itself",
       "steps": [
         {

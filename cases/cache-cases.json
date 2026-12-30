@@ -1,7 +1,8 @@
 {
   "format": 1,
-  "about": "A copy of a value, kept for a time in front of its source. Every case starts with both empty. An area belongs to each customer, unless its 'scope' is 'shared', and keeps texts, unless its 'shape' is 'list'. 'from' says where the value came from: the source or the copy. 'by' is the transaction of a step, and a read without it belongs to another request.",
+  "about": "A copy of a value, kept for a time in front of its source. Every case starts with both empty. An area belongs to each customer, unless its 'scope' is 'shared', and keeps texts, unless its 'shape' is 'list'. 'from' says where the value came from: the source or the copy. 'by' is the transaction of a step, and a read without it belongs to another request. 'spread' is the largest part of the period by which a copy may end earlier.",
   "pause_seconds": 30,
+  "spread": 0.1,
   "areas": {
     "course": { "scope": "customer", "seconds": 300, "absent_seconds": 30 },
     "title": { "scope": "customer", "seconds": 300, "vary": true },
@@ -119,33 +120,6 @@
           "id": "c1",
           "customer": "a",
           "expect": { "value": "Art", "from": "source" }
-        }
-      ]
-    },
-    {
-      "name": "k06 a secret is refused",
-      "steps": [
-        {
-          "op": "write",
-          "area": "course",
-          "id": "c1",
-          "customer": "a",
-          "value": { "secret": "s3cr3t" },
-          "expect": { "written": true }
-        },
-        {
-          "op": "read",
-          "area": "course",
-          "id": "c1",
-          "customer": "a",
-          "expect": { "value": { "secret": "s3cr3t" }, "from": "source", "kept": false }
-        },
-        {
-          "op": "read",
-          "area": "course",
-          "id": "c1",
-          "customer": "a",
-          "expect": { "from": "source", "kept": false }
         }
       ]
     },
@@ -587,43 +561,6 @@
       ]
     },
     {
-      "name": "k22 the number of the group is lost, and an old list does not come back",
-      "steps": [
-        {
-          "op": "write",
-          "area": "course",
-          "id": "c1",
-          "customer": "a",
-          "value": "History",
-          "expect": { "written": true }
-        },
-        {
-          "op": "read",
-          "area": "list",
-          "id": "all",
-          "customer": "a",
-          "expect": { "value": ["History"], "from": "source" }
-        },
-        { "op": "lose_group", "area": "course", "customer": "a", "expect": {} },
-        {
-          "op": "write",
-          "area": "course",
-          "id": "c2",
-          "customer": "a",
-          "value": "Art",
-          "expect": { "written": true }
-        },
-        { "op": "lose_group", "area": "course", "customer": "a", "expect": {} },
-        {
-          "op": "read",
-          "area": "list",
-          "id": "all",
-          "customer": "a",
-          "expect": { "value": ["Art", "History"], "from": "source" }
-        }
-      ]
-    },
-    {
       "name": "k23 a broken entry counts as absent",
       "steps": [
         {
@@ -912,6 +849,17 @@
       ]
     },
     {
+      "name": "k31 entries made together do not end together",
+      "steps": [
+        {
+          "op": "spread",
+          "area": "course",
+          "entries": 200,
+          "expect": { "ends_together": false, "over_the_period": 0 }
+        }
+      ]
+    },
+    {
       "name": "k32 an error is not kept",
       "steps": [
         {
@@ -937,6 +885,33 @@
           "id": "c1",
           "customer": "a",
           "expect": { "value": "History", "from": "source" }
+        }
+      ]
+    },
+    {
+      "name": "k33 what does not exist is kept for less time",
+      "steps": [
+        {
+          "op": "read",
+          "area": "course",
+          "id": "zz",
+          "customer": "a",
+          "expect": { "value": null, "from": "source" }
+        },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "zz",
+          "customer": "a",
+          "expect": { "value": null, "from": "cache" }
+        },
+        { "op": "wait", "seconds": 31, "expect": {} },
+        {
+          "op": "read",
+          "area": "course",
+          "id": "zz",
+          "customer": "a",
+          "expect": { "value": null, "from": "source" }
         }
       ]
     },

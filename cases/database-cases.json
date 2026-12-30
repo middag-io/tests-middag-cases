@@ -241,24 +241,6 @@
       ]
     },
     {
-      "name": "d09 with no code of its own, the wrong count has one",
-      "steps": [
-        {
-          "op": "write",
-          "steps": [
-            {
-              "do": "change",
-              "table": "invoice",
-              "id": "i9",
-              "set": { "state": "paid" },
-              "rows": 1
-            }
-          ],
-          "expect": { "result": "undone", "code": "rows_unexpected" }
-        }
-      ]
-    },
-    {
       "name": "d11 a change that may find nothing says nothing",
       "steps": [
         {

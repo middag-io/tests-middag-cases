@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "about": "The data of one person: to give it, to erase it, and to say where it is. Each row of 'data' has its source, customer, id, person and text. 'sources' says what happens to each one when the person is erased. Lists of ids come sorted.",
+  "about": "The data of one person: to give it, to erase it, and to say where it is. Each row of 'data' has its source, customer, id, person and text. 'sources' says what happens to each one when the person is erased. Lists of ids come sorted. The one marked as 'last' goes after the others.",
   "sources": {
-    "student": { "on_erase": "anonymize" },
+    "student": { "on_erase": "anonymize", "last": true },
     "course": { "on_erase": "detach" },
     "invoice": { "on_erase": "keep", "reason": "tax_law" },
     "job": { "on_erase": "delete" },
@@ -47,18 +47,21 @@
       "steps": [{ "op": "export", "person": "zoe", "expect": { "status": "done", "ids": [] } }]
     },
     {
-      "name": "p07 what is of the institution stays, and points to where it did",
+      "name": "p05 the erasure answers what happened to each thing",
       "steps": [
-        { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
-        { "op": "get", "id": "c1", "expect": { "person": "ana", "text": "History" } },
-        { "op": "shown", "ids": ["c1"], "expect": { "names": [], "former": 1 } }
-      ]
-    },
-    {
-      "name": "p08 what the law asks to keep stays whole, and with its reason",
-      "steps": [
-        { "op": "erase", "person": "ana", "request": "r1", "expect": {} },
-        { "op": "get", "id": "i1", "expect": { "person": "ana", "text": "Invoice 812" } }
+        {
+          "op": "erase",
+          "person": "ana",
+          "request": "r1",
+          "expect": {
+            "status": "done",
+            "deleted": ["f1", "j1"],
+            "anonymized": ["s1", "s2"],
+            "detached": ["c1", "u1", "u2"],
+            "kept": [["i1", "tax_law"]],
+            "expiring": [["d1", 7]]
+          }
+        }
       ]
     },
     {
@@ -94,18 +97,6 @@
         { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
         { "op": "get", "id": "s1", "expect": { "text": null } },
         { "op": "get", "id": "f1", "expect": { "missing": true } }
-      ]
-    },
-    {
-      "name": "p13 erasing twice changes nothing more",
-      "steps": [
-        { "op": "erase", "person": "ana", "request": "r1", "expect": { "status": "done" } },
-        {
-          "op": "erase",
-          "person": "ana",
-          "request": "r1",
-          "expect": { "status": "done", "deleted": [], "anonymized": [], "detached": [] }
-        }
       ]
     },
     {

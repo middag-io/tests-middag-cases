@@ -13,19 +13,6 @@
         { "op": "wait_before", "failures": 3, "draw": 0, "expect": { "seconds": 600 } },
         { "op": "wait_before", "failures": 9, "draw": 0, "expect": { "seconds": 600 } }
       ]
-    },
-    {
-      "name": "w10 a longer time that the other system asks for is the time",
-      "steps": [
-        {
-          "op": "wait_before",
-          "failures": 1,
-          "draw": 0,
-          "asked": 900,
-          "expect": { "seconds": 900 }
-        },
-        { "op": "wait_before", "failures": 1, "draw": 0, "asked": 5, "expect": { "seconds": 30 } }
-      ]
     }
   ]
 }

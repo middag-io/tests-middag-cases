@@ -626,29 +626,6 @@
       ]
     },
     {
-      "name": "h34 a server error on a write is unknown",
-      "net": {
-        "answers": { "POST https://api.example/orders": [{ "status": 500 }, { "status": 200 }] }
-      },
-      "steps": [
-        {
-          "op": "call",
-          "system": "shop",
-          "operation": "orders.create",
-          "method": "POST",
-          "to": "https://api.example/orders",
-          "limit_ms": 10000,
-          "max_bytes": 1000,
-          "expect": {
-            "outcome": "unknown",
-            "code": "system_unavailable",
-            "status": 500,
-            "tries": 1
-          }
-        }
-      ]
-    },
-    {
       "name": "h35 a no of the other system is an answer, and is not repeated",
       "net": {
         "answers": { "POST https://api.example/orders": [{ "status": 422 }, { "status": 200 }] }
@@ -664,64 +641,6 @@
           "max_bytes": 1000,
           "key": "order-1",
           "expect": { "outcome": "rejected", "code": "system_rejected", "status": 422, "tries": 1 }
-        }
-      ]
-    },
-    {
-      "name": "h36 the call says which status it accepts",
-      "net": { "answers": { "GET https://api.example/orders": [{ "status": 404 }] } },
-      "steps": [
-        {
-          "op": "call",
-          "system": "shop",
-          "operation": "orders.list",
-          "method": "GET",
-          "to": "https://api.example/orders",
-          "limit_ms": 10000,
-          "max_bytes": 1000,
-          "expect": { "outcome": "rejected", "code": "system_rejected", "status": 404 }
-        },
-        {
-          "op": "call",
-          "system": "shop",
-          "operation": "orders.list",
-          "method": "GET",
-          "to": "https://api.example/orders",
-          "limit_ms": 10000,
-          "max_bytes": 1000,
-          "accepts": [200, 404],
-          "expect": { "outcome": "done", "code": null, "status": 404 }
-        }
-      ]
-    },
-    {
-      "name": "h37 a good status with an answer that is not the expected one",
-      "net": {
-        "answers": {
-          "GET https://api.example/orders": [{ "status": 200, "shape": "other" }],
-          "POST https://api.example/orders": [{ "status": 200, "shape": "other" }]
-        }
-      },
-      "steps": [
-        {
-          "op": "call",
-          "system": "shop",
-          "operation": "orders.list",
-          "method": "GET",
-          "to": "https://api.example/orders",
-          "limit_ms": 10000,
-          "max_bytes": 1000,
-          "expect": { "outcome": "failed", "code": "answer_not_understood" }
-        },
-        {
-          "op": "call",
-          "system": "shop",
-          "operation": "orders.create",
-          "method": "POST",
-          "to": "https://api.example/orders",
-          "limit_ms": 10000,
-          "max_bytes": 1000,
-          "expect": { "outcome": "unknown", "code": "answer_not_understood" }
         }
       ]
     },

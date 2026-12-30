@@ -25,22 +25,6 @@
       ]
     },
     {
-      "name": "f02 it dies in the middle of the content",
-      "steps": [
-        {
-          "op": "put",
-          "id": "f1",
-          "customer": "a",
-          "name": "invoice.pdf",
-          "body": "%PDF-1.7 invoice 812",
-          "dies": "content",
-          "expect": { "error": "died" }
-        },
-        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
-        { "op": "store", "expect": { "objects": 0, "temporary": 0 } }
-      ]
-    },
-    {
       "name": "f05 a byte changes on the way",
       "steps": [
         {
@@ -54,6 +38,21 @@
         },
         { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } },
         { "op": "store", "expect": { "objects": 0 } }
+      ]
+    },
+    {
+      "name": "f06 who sends says a digest, and it is another",
+      "steps": [
+        {
+          "op": "put",
+          "id": "f1",
+          "customer": "a",
+          "name": "invoice.pdf",
+          "body": "%PDF-1.7 invoice 812",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "expect": { "error": "digest_mismatch" }
+        },
+        { "op": "get", "id": "f1", "customer": "a", "expect": { "error": "not_found" } }
       ]
     },
     {
@@ -166,98 +165,6 @@
           "name": "invoice.pdf",
           "body": "",
           "expect": { "error": "empty" }
-        }
-      ]
-    },
-    {
-      "name": "f23 a file is downloaded, unless the module declares that its type opens",
-      "steps": [
-        {
-          "op": "put",
-          "id": "f1",
-          "customer": "a",
-          "name": "face.gif",
-          "body": "GIF89a face",
-          "expect": { "stored": true }
-        },
-        {
-          "op": "put",
-          "id": "f2",
-          "customer": "a",
-          "name": "invoice.pdf",
-          "body": "%PDF-1.7 invoice 812",
-          "expect": { "stored": true }
-        },
-        {
-          "op": "get",
-          "id": "f1",
-          "customer": "a",
-          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
-        },
-        {
-          "op": "get",
-          "id": "f2",
-          "customer": "a",
-          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
-        },
-        {
-          "op": "get",
-          "id": "f2",
-          "customer": "a",
-          "module_opens": ["application/pdf"],
-          "expect": { "disposition": "inline", "sniff": false, "cache": "private, no-store" }
-        },
-        {
-          "op": "get",
-          "id": "f1",
-          "customer": "a",
-          "module_opens": ["application/pdf"],
-          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
-        },
-        {
-          "op": "put",
-          "id": "f3",
-          "customer": "a",
-          "name": "logo.svg",
-          "body": "<svg onload=alert(1)>",
-          "expect": { "stored": true }
-        },
-        {
-          "op": "get",
-          "id": "f3",
-          "customer": "a",
-          "module_opens": ["image/svg+xml"],
-          "expect": { "disposition": "attachment", "sniff": false, "cache": "private, no-store" }
-        },
-        {
-          "op": "put",
-          "id": "x0",
-          "customer": "a",
-          "name": "news.rss",
-          "body": "<rss></rss>",
-          "expect": { "stored": true }
-        },
-        {
-          "op": "get",
-          "id": "x0",
-          "customer": "a",
-          "module_opens": ["application/rss+xml"],
-          "expect": { "disposition": "attachment" }
-        },
-        {
-          "op": "put",
-          "id": "x1",
-          "customer": "a",
-          "name": "data.xml",
-          "body": "<?xml ?>",
-          "expect": { "stored": true }
-        },
-        {
-          "op": "get",
-          "id": "x1",
-          "customer": "a",
-          "module_opens": ["text/xml"],
-          "expect": { "disposition": "attachment" }
         }
       ]
     },

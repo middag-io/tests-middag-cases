@@ -1,0 +1,58 @@
+name: Publish
+
+# Composer reads the version from the tag, and needs nothing from here. This
+# takes the same files to npm. It has no token: npm trusts this file of this
+# repository (Trusted Publishing).
+on:
+  push:
+    tags: [v*]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    name: npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The tag is on main, and has the version of the package
+        run: |
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          version=$(jq -r .version package.json)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag is $GITHUB_REF_NAME, and the package says $version"; exit 1; }
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # npm publishes with no token from 11.5.2 on.
+      - name: Update npm
+        run: npm install --global npm@11.21.3
+
+      - name: Publish what is not there yet
+        run: |
+          name=$(jq -r .name package.json)
+          version=$(jq -r .version package.json)
+          asks() { curl -s -o /dev/null -w '%{http_code}' --retry 3 "https://registry.npmjs.org/$1"; }
+          # npm trusts a workflow only for a package that exists.
+          case "$(asks "${name/\//%2f}") $(asks "${name/\//%2f}/$version")" in
+            "200 200") echo "$name $version is on npm already." ;;
+            "200 404") npm publish --access public --provenance ;;
+            "404 "*) echo "::warning::$name is not on npm yet: a person publishes its first version by hand." ;;
+            *) echo "::error::npm did not answer as expected"; exit 1 ;;
+          esac
