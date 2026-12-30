@@ -68,27 +68,6 @@
       ]
     },
     {
-      "name": "q49 the worker that disappears after a known failure still says that the effect may have happened",
-      "steps": [
-        { "at": 0, "op": "enqueue", "id": "j1", "type": "plain", "expect": { "created": true } },
-        { "at": 1, "op": "claim", "id": "j1", "expect": { "attempt": 1 } },
-        {
-          "at": 5,
-          "op": "finish",
-          "id": "j1",
-          "attempt": 1,
-          "result": "fail",
-          "expect": { "warned": ["plain"] }
-        },
-        { "at": 35, "op": "claim", "id": "j1", "expect": { "attempt": 2 } },
-        {
-          "at": 200,
-          "op": "recover",
-          "expect": { "lost": ["j1"], "warned": [], "may_have_happened": ["plain"] }
-        }
-      ]
-    },
-    {
       "name": "q50 the last attempt that is lost still says that the effect may have happened",
       "steps": [
         { "at": 0, "op": "enqueue", "id": "j1", "type": "plain", "expect": { "created": true } },

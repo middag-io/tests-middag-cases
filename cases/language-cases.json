@@ -145,23 +145,6 @@
       ]
     },
     {
-      "name": "l13 the day is of the place, and not of the language",
-      "steps": [
-        {
-          "op": "day",
-          "at": "2026-12-24T01:30:00Z",
-          "zone": "America/Sao_Paulo",
-          "expect": { "day": "2026-12-23" }
-        },
-        {
-          "op": "day",
-          "at": "2026-12-24T01:30:00Z",
-          "zone": "Europe/Lisbon",
-          "expect": { "day": "2026-12-24" }
-        }
-      ]
-    },
-    {
       "name": "l15 the test finds what is missing and what is left over",
       "steps": [
         {

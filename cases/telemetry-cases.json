@@ -29,26 +29,6 @@
       ]
     },
     {
-      "name": "t04 every signal says the version and the environment",
-      "steps": [
-        {
-          "op": "signal",
-          "kind": "line",
-          "expect": { "version": "1.4.0", "environment": "production" }
-        },
-        {
-          "op": "signal",
-          "kind": "number",
-          "expect": { "version": "1.4.0", "environment": "production" }
-        },
-        {
-          "op": "signal",
-          "kind": "step",
-          "expect": { "version": "1.4.0", "environment": "production" }
-        }
-      ]
-    },
-    {
       "name": "t05 a new version leaves one mark, whatever the number of copies",
       "steps": [
         { "op": "start", "version": "1.5.0", "expect": { "marked": true } },

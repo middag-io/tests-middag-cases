@@ -1,6 +1,6 @@
 {
   "name": "@middag-io/test-cases",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "What a web framework has to do, as cases in JSON: a situation and the expected answer.",
   "license": "Apache-2.0",
   "repository": {

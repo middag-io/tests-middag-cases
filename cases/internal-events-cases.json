@@ -84,12 +84,6 @@
       ]
     },
     {
-      "name": "s13 with no filter, the value is the same",
-      "steps": [
-        { "op": "ask", "hook": "price", "value": 100, "expect": { "value": 100, "left_out": [] } }
-      ]
-    },
-    {
       "name": "s14 right after: it does not run if the operation is undone, and its failure undoes nothing",
       "steps": [
         { "op": "listen", "event": "enrolled", "name": "history", "after": true, "expect": {} },

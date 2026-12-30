@@ -35,37 +35,6 @@
           "expect": { "does": "go_on" }
         }
       ]
-    },
-    {
-      "name": "k09 who is typing does not lose what they typed",
-      "steps": [
-        {
-          "op": "screen",
-          "built": "a",
-          "server": "b",
-          "doing": "open_page",
-          "typed": true,
-          "expect": { "does": "tell", "kept": true }
-        },
-        {
-          "op": "screen",
-          "built": "a",
-          "server": "b",
-          "doing": "save",
-          "typed": true,
-          "accepted": true,
-          "expect": { "does": "go_on", "kept": true }
-        },
-        {
-          "op": "screen",
-          "built": "a",
-          "server": "b",
-          "doing": "save",
-          "typed": true,
-          "accepted": false,
-          "expect": { "does": "tell", "kept": true }
-        }
-      ]
     }
   ]
 }

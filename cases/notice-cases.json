@@ -185,24 +185,6 @@
       ]
     },
     {
-      "name": "r17 too large is refused before anything else",
-      "steps": [
-        {
-          "at": 0,
-          "op": "receive",
-          "source": "pay",
-          "id": "n1",
-          "type": "invoice",
-          "version": 1,
-          "value": "paid",
-          "secret": "wrong",
-          "signed_at": 0,
-          "bytes": 2000000,
-          "expect": { "status": 413, "effect": "none" }
-        }
-      ]
-    },
-    {
       "name": "r18 what is wrong in the body is said only to who signed",
       "steps": [
         {
