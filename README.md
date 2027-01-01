@@ -30,7 +30,7 @@ In Node, import a file as `@middag-io/test-cases/cases/cache-cases.json`, with `
 | [`database`](cases/database-cases.json) | 20 | Changes of the structure of a database, and writes inside a transaction |
 | [`database-rows`](cases/database-rows-cases.json) | 5 | Lists, pages, sums and searches of rows |
 | [`files`](cases/files-cases.json) | 17 | Files that somebody sends, keeps and downloads |
-| [`forms`](cases/forms-cases.json) | 17 | What a page sends, where everything is text |
+| [`forms`](cases/forms-cases.json) | 20 | What a page sends, where everything is text |
 | [`grants`](cases/grants-cases.json) | 1 | What each role allows |
 | [`injection`](cases/injection-cases.json) | 8 | How the parts of an application receive what they need |
 | [`integration`](cases/integration-cases.json) | 1 | What our interface answers to another system |
